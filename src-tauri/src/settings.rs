@@ -582,12 +582,14 @@ mod tests {
                 "snapshotPersistence": false,
                 "snapshotRedactionTier": "metadata-only",
                 "standbyProvider": "meta",
+                "useKimi": false,
                 "presentation": {
                     "chatgpt": "side",
                     "claude": "side",
                     "gemini": "side",
                     "grok": "side",
-                    "meta": "chip"
+                    "meta": "chip",
+                    "kimi": "chip"
                 }
             })
         );
@@ -610,12 +612,14 @@ mod tests {
                 "snapshotPersistence": true,
                 "snapshotRedactionTier": "full-local",
                 "standbyProvider": "meta",
+                "useKimi": false,
                 "presentation": {
                     "chatgpt": "chip",
                     "claude": "center",
                     "gemini": "side",
                     "grok": "side",
-                    "meta": "chip"
+                    "meta": "chip",
+                    "kimi": "chip"
                 }
             })
         );
@@ -639,12 +643,14 @@ mod tests {
                 "snapshotPersistence": false,
                 "snapshotRedactionTier": "metadata-only",
                 "standbyProvider": "meta",
+                "useKimi": false,
                 "presentation": {
                     "chatgpt": "center",
                     "claude": "side",
                     "gemini": "side",
                     "grok": "side",
-                    "meta": "chip"
+                    "meta": "chip",
+                    "kimi": "chip"
                 }
             })
         );
