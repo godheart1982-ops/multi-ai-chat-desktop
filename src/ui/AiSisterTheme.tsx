@@ -10,7 +10,7 @@ import { useI18n } from '../i18n/context';
 
 // The ensemble remains the original four-character commemorative artwork, while
 // every code-defined provider has an identity portrait for provider surfaces.
-const AVATAR_URLS: Record<AIProvider, string> = {
+const AVATAR_URLS: Partial<Record<AIProvider, string>> = {
   chatgpt: chatgptAvatarUrl,
   claude: claudeAvatarUrl,
   gemini: geminiAvatarUrl,
@@ -31,6 +31,7 @@ const PROVIDER_ACCENTS: Record<AIProvider, ProviderAccent> = {
   gemini: { solid: '#a78bfa', shadow: 'rgba(167, 139, 250, 0.5)' },
   grok: { solid: '#8b5cf6', shadow: 'rgba(139, 92, 246, 0.5)' },
   meta: META_ACCENT,
+  kimi: { solid: '#777bf5', shadow: 'rgba(119, 123, 245, 0.48)' },
 };
 
 export type AiSisterAvatarSize = 'xs' | 'sm' | 'md' | 'lg';
@@ -61,7 +62,7 @@ export function AiSisterAvatar({
       style={style}
       aria-hidden="true"
     >
-      <img src={avatarUrl} alt="" draggable={false} />
+      {avatarUrl ? <img src={avatarUrl} alt="" draggable={false} /> : <span aria-hidden="true">K</span>}
     </span>
   );
 }

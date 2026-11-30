@@ -231,6 +231,7 @@ export const en: Record<I18nKey, string> = {
   'settings.providersDescription': 'Four active, one standby. Logins stay saved.',
   'settings.providersDefault': 'Default standby',
   'settings.providersSelect': 'Standby provider',
+  'settings.useKimi': 'Use Kimi instead of Claude',
   'settings.providerActive': 'Active',
   'settings.providerStandby': 'Standby',
   'settings.modeRoles': 'Collaboration roles',

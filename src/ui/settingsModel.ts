@@ -35,6 +35,7 @@ export interface AppSettings {
   slotAssignment: SlotAssignment;
   modeRoles: ModeRoleAssignments;
   standbyProvider: AIProvider;
+  useKimi: boolean;
   openProviders: AIProvider[];
   adapterBaseUrl: string;
   updaterChannel: string;
@@ -49,12 +50,14 @@ const PROVIDERS = Object.keys(AI_PROVIDERS) as AIProvider[];
 export const SETTINGS_SCHEMA_VERSION = 2;
 const LEGACY_MODE_ROLE_MIGRATION_VERSION = 1;
 
-export function activeProvidersForStandby(standbyProvider: AIProvider): AIProvider[] {
-  return (ALL_AI_PROVIDERS as readonly AIProvider[]).filter((provider) => provider !== standbyProvider);
+export function activeProvidersForStandby(standbyProvider: AIProvider, useKimi = false): AIProvider[] {
+  const standby = useKimi && standbyProvider === 'claude' ? DEFAULT_STANDBY_PROVIDER : standbyProvider;
+  return ALL_AI_PROVIDERS.filter((provider) => provider !== standby && provider !== 'kimi')
+    .map((provider) => useKimi && provider === 'claude' ? 'kimi' : provider);
 }
 
 export function normalizeStandbyProvider(value: unknown): AIProvider {
-  return typeof value === 'string' && PROVIDERS.includes(value as AIProvider)
+  return typeof value === 'string' && value !== 'kimi' && PROVIDERS.includes(value as AIProvider)
     ? (value as AIProvider)
     : DEFAULT_STANDBY_PROVIDER;
 }
@@ -72,6 +75,7 @@ export function defaultSettings(): AppSettings {
     slotAssignment: { ...DEFAULT_SLOT_ASSIGNMENT },
     modeRoles: normalizeModeRoleAssignments(undefined),
     standbyProvider: DEFAULT_STANDBY_PROVIDER,
+    useKimi: false,
     openProviders: [],
     adapterBaseUrl: '',
     updaterChannel: 'stable',
@@ -142,17 +146,23 @@ export function normalizeSettings(value: unknown): AppSettings {
     input.settingsSchemaVersion >= 0
       ? input.settingsSchemaVersion
       : 0;
-  const normalizedStandbyProvider = normalizeStandbyProvider(input.standbyProvider);
-  const activeProviders = activeProvidersForStandby(normalizedStandbyProvider);
+  const useKimi = input.useKimi === true;
+  const storedStandby = normalizeStandbyProvider(input.standbyProvider);
+  const normalizedStandbyProvider = useKimi && storedStandby === 'claude' ? DEFAULT_STANDBY_PROVIDER : storedStandby;
+  const activeProviders = activeProvidersForStandby(normalizedStandbyProvider, useKimi);
+  const inactiveProviders = PROVIDERS.filter((provider) => !activeProviders.includes(provider));
   const normalizedModeRoles =
     storedSchemaVersion < LEGACY_MODE_ROLE_MIGRATION_VERSION
       ? migrateLegacyModeRoleAssignments(input.modeRoles, defaults.modeRoles)
       : normalizeModeRoleAssignments(input.modeRoles, defaults.modeRoles);
   const standbyPresentation = Object.fromEntries(
-    PROVIDERS.map((provider) => [provider, provider === normalizedStandbyProvider ? 'chip' : 'side']),
+    PROVIDERS.map((provider) => [provider, inactiveProviders.includes(provider) ? 'chip' : 'side']),
   ) as PresentationByProvider;
   const presentationInput = input.presentation && typeof input.presentation === 'object'
-    ? { ...(input.presentation as Record<string, unknown>), [normalizedStandbyProvider]: 'chip' }
+    ? {
+        ...(input.presentation as Record<string, unknown>),
+        ...Object.fromEntries(inactiveProviders.map((provider) => [provider, 'chip'])),
+      }
     : input.presentation;
   const normalizedPresentation = normalizePresentation(presentationInput, standbyPresentation);
 
@@ -168,14 +178,15 @@ export function normalizeSettings(value: unknown): AppSettings {
     slotAssignment: normalizeSlotAssignment(input.slotAssignment, defaults.slotAssignment),
     modeRoles: keepModeRolesWithinProviders(normalizedModeRoles, activeProviders),
     standbyProvider: normalizedStandbyProvider,
-    openProviders: Array.from(new Set(providerList(input.openProviders))).filter((provider) => provider !== normalizedStandbyProvider),
+    useKimi,
+    openProviders: Array.from(new Set(providerList(input.openProviders))).filter((provider) => activeProviders.includes(provider)),
     adapterBaseUrl: stringValue(input.adapterBaseUrl, defaults.adapterBaseUrl),
     updaterChannel: stringValue(input.updaterChannel, defaults.updaterChannel),
     portable: input.portable === true,
     telemetry: 'none',
     snapshotPersistence: input.snapshotPersistence === true,
     snapshotRedactionTier: snapshotRedactionTier(input.snapshotRedactionTier, defaults.snapshotRedactionTier),
-    presentation: { ...normalizedPresentation, [normalizedStandbyProvider]: 'chip' },
+    presentation: normalizedPresentation,
   };
 }
 

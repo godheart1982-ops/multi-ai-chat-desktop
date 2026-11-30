@@ -214,6 +214,7 @@ export const I18N_KEYS = [
   'settings.providersDescription',
   'settings.providersDefault',
   'settings.providersSelect',
+  'settings.useKimi',
   'settings.providerActive',
   'settings.providerStandby',
   'settings.modeRoles',

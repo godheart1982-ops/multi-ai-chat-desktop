@@ -107,6 +107,7 @@ afterEach(() => {
 const defaultProviders: AIProvider[] = ['chatgpt', 'claude'];
 const defaultStates: Record<AIProvider, ProviderState> = {
   meta: { provider: "meta", webview: "none", dom: "unknown", login: "unknown", thinking: false, lastStatusAt: 1 },
+  kimi: { provider: 'kimi', webview: 'none', dom: 'unknown', login: 'unknown', thinking: false, lastStatusAt: 1 },
   chatgpt: {
     provider: 'chatgpt',
     webview: 'loaded',

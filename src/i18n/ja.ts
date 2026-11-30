@@ -233,6 +233,7 @@ export const ja: Record<I18nKey, string> = {
   'settings.providersDescription': '4つが有効、1つが予備。ログイン情報は保持されます。',
   'settings.providersDefault': 'デフォルトの予備',
   'settings.providersSelect': '予備のAI',
+  'settings.useKimi': 'Claude の代わりに Kimi を使う',
   'settings.providerActive': '有効',
   'settings.providerStandby': '予備',
   'settings.modeRoles': 'コラボレーションの役割',

@@ -39,7 +39,7 @@ export function normalizePresentation(value: unknown, fallback: PresentationByPr
 }
 
 function defaultPresentationState(provider: AIProvider): WebviewPresentationState {
-  return provider === DEFAULT_STANDBY_PROVIDER ? 'chip' : 'side';
+  return provider === DEFAULT_STANDBY_PROVIDER || provider === 'kimi' ? 'chip' : 'side';
 }
 
 export function setProviderPresentation(

@@ -233,6 +233,7 @@ export const de: Record<I18nKey, string> = {
   'settings.providersDescription': 'Vier aktiv, einer in Reserve. Anmeldungen bleiben gespeichert.',
   'settings.providersDefault': 'Standardmäßig in Reserve',
   'settings.providersSelect': 'Anbieter in Reserve',
+  'settings.useKimi': 'Kimi statt Claude verwenden',
   'settings.providerActive': 'Aktiv',
   'settings.providerStandby': 'Reserve',
   'settings.modeRoles': 'Kollaborationsrollen',

@@ -11,6 +11,17 @@ import {
 } from '../ui/settingsModel';
 
 describe('optional standby provider', () => {
+  it('uses Kimi in the Claude seat and keeps the four-provider invariant', () => {
+    const settings = normalizeSettings({ useKimi: true, openProviders: ['kimi', 'claude', 'meta'], presentation: { claude: 'center' } });
+    expect(activeProvidersForStandby(settings.standbyProvider, settings.useKimi)).toEqual(['chatgpt', 'kimi', 'gemini', 'grok']);
+    expect(settings.openProviders).toEqual(['kimi']);
+    expect(settings.presentation.claude).toBe('chip');
+    expect(settings.presentation.kimi).toBe('side');
+    expect(settings.modeRoles.consult.reviewer).toBe('kimi');
+    expect(activeProvidersForStandby('grok', true)).toEqual(['chatgpt', 'kimi', 'gemini', 'meta']);
+    expect(normalizeSettings({ useKimi: true, standbyProvider: 'claude' }).standbyProvider).toBe('meta');
+  });
+
   it('keeps the original four providers active and Meta AI on standby by default', () => {
     const settings = defaultSettings();
 

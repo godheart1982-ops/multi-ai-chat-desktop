@@ -493,7 +493,7 @@ class InactiveSendOperationError extends Error {
     if (activeAdapter.provider === 'grok') {
       return queryLastVisible([...GROK_LIVE_TEXTAREA_SELECTORS, ...activeAdapter.inputSelectors]);
     }
-    if (activeAdapter.provider === 'chatgpt' || activeAdapter.provider === 'meta') {
+    if (activeAdapter.provider === 'chatgpt' || activeAdapter.provider === 'meta' || activeAdapter.provider === 'kimi') {
       return queryFirstUsable(activeAdapter.inputSelectors);
     }
     return queryFirst(activeAdapter.inputSelectors);
@@ -648,6 +648,11 @@ class InactiveSendOperationError extends Error {
     const activeAdapter = adapter;
     if (!activeAdapter) {
       doneWithError('adapter not installed', providerHint, sendOperation);
+      return undefined;
+    }
+    if (activeAdapter.provider === 'kimi' && hasDetector(activeAdapter.loggedOutDetectors)) {
+      reportStatus();
+      if (challengeErrorAsDone) doneWithError('Kimi login is required', 'kimi', sendOperation);
       return undefined;
     }
     const input = await retryLookup(() => queryInput(activeAdapter), {
@@ -1050,7 +1055,7 @@ class InactiveSendOperationError extends Error {
     sendOperation: number,
     allowComposerRestore: boolean,
   ): Promise<Element | null> {
-    if (!['chatgpt', 'grok', 'meta'].includes(activeAdapter.provider)) return stagedInput;
+    if (!['chatgpt', 'grok', 'meta', 'kimi'].includes(activeAdapter.provider)) return stagedInput;
     const provider = activeAdapter.provider;
     const liveInput = await retryLookup(() => queryInput(activeAdapter), {
       intervalMs: SELECTOR_RETRY_INTERVAL_MS,

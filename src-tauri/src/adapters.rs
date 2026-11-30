@@ -184,7 +184,7 @@ pub(crate) fn get_adapter(provider: &str) -> Result<Adapter, String> {
 }
 
 pub(crate) fn all_provider_states() -> Vec<String> {
-    let mut providers = vec!["chatgpt", "claude", "gemini", "grok", "meta"]
+    let mut providers = vec!["chatgpt", "claude", "gemini", "grok", "meta", "kimi"]
         .into_iter()
         .map(str::to_string)
         .collect::<Vec<_>>();
@@ -214,6 +214,7 @@ fn init_adapters() {
         ("gemini", include_str!("../../adapters/gemini.json")),
         ("grok", include_str!("../../adapters/grok.json")),
         ("meta", include_str!("../../adapters/meta.json")),
+        ("kimi", include_str!("../../adapters/kimi.json")),
     ] {
         match serde_json::from_str::<Adapter>(text)
             .map_err(|error| error.to_string())
@@ -742,7 +743,7 @@ mod tests {
         assert!(!hosts.contains(&"auth.openai.com".to_string()));
         assert!(!hosts.contains(&"auth0.openai.com".to_string()));
 
-        for provider in ["chatgpt", "claude", "gemini", "grok", "meta"] {
+        for provider in ["chatgpt", "claude", "gemini", "grok", "meta", "kimi"] {
             assert!(!app_hosts_for_provider(provider).unwrap().is_empty());
         }
     }

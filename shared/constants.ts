@@ -5,7 +5,7 @@ import type { AIProvider, ChatMode, DebateRoles, ConsultRoles, CodingRoles, Roun
 
 // === AI Provider Info ===
 
-export const ALL_AI_PROVIDERS = ['chatgpt', 'claude', 'gemini', 'grok', 'meta'] as const satisfies readonly AIProvider[];
+export const ALL_AI_PROVIDERS = ['chatgpt', 'claude', 'gemini', 'grok', 'meta', 'kimi'] as const satisfies readonly AIProvider[];
 
 export const AI_PROVIDERS: Record<AIProvider, {
   name: string;
@@ -42,6 +42,12 @@ export const AI_PROVIDERS: Record<AIProvider, {
     url: 'https://www.meta.ai',
     loginUrl: 'https://www.meta.ai',
     color: '#0668e1',
+  },
+  kimi: {
+    name: 'Kimi',
+    url: 'https://www.kimi.com/',
+    loginUrl: 'https://www.kimi.com/',
+    color: '#5256da',
   },
 };
 

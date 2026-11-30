@@ -38,6 +38,11 @@ import { createSettingsPersistence } from './settingsPersistence';
 import { createTrailingDebounce, type TrailingDebounce } from './trailingDebounce';
 
 const PROVIDERS = Object.keys(AI_PROVIDERS) as AIProvider[];
+const STANDBY_OPTIONS = PROVIDERS.filter((provider) => provider !== 'kimi');
+
+function displayedProvider(provider: AIProvider, useKimi: boolean): AIProvider {
+  return useKimi && provider === 'claude' ? 'kimi' : provider;
+}
 
 type UpdateCheckState =
   | { status: 'idle' }
@@ -210,12 +215,18 @@ export function SettingsModal({
       const live = liveRef.current;
       const liveProviderSettings = options.standbyProvider
         ? applyStandbyProviderToLiveSettings(
-            settingsPersistenceRef.current.current()?.standbyProvider ?? options.standbyProvider,
-            options.standbyProvider,
+            displayedProvider(settingsPersistenceRef.current.current()?.standbyProvider ?? options.standbyProvider,
+              settingsPersistenceRef.current.current()?.useKimi ?? false),
+            displayedProvider(options.standbyProvider, patch.useKimi ?? false),
             live.openProviders,
             live.presentation,
           )
         : { openProviders: [...live.openProviders], presentation: { ...live.presentation } };
+      const previous = settingsPersistenceRef.current.current();
+      if (patch.useKimi !== undefined && patch.useKimi !== previous?.useKimi) {
+        const active = patch.useKimi ? 'kimi' : 'claude';
+        liveProviderSettings.presentation[active] = 'side';
+      }
       return {
         ...patch,
         ...liveProviderSettings,
@@ -288,13 +299,29 @@ export function SettingsModal({
     const previousStandby = draft.standbyProvider;
     updateDraft({
       standbyProvider,
-      modeRoles: replaceModeRoleProvider(draft.modeRoles, standbyProvider, previousStandby),
-      openProviders: draft.openProviders.filter((provider) => provider !== standbyProvider),
+      modeRoles: replaceModeRoleProvider(
+        draft.modeRoles,
+        displayedProvider(standbyProvider, draft.useKimi),
+        displayedProvider(previousStandby, draft.useKimi),
+      ),
+      openProviders: draft.openProviders.filter((provider) => provider !== displayedProvider(standbyProvider, draft.useKimi)),
       presentation: {
         ...draft.presentation,
-        [previousStandby]: 'side',
-        [standbyProvider]: 'chip',
+        [displayedProvider(previousStandby, draft.useKimi)]: 'side',
+        [displayedProvider(standbyProvider, draft.useKimi)]: 'chip',
       },
+    });
+  };
+
+  const updateUseKimi = (useKimi: boolean) => {
+    if (!draft || providerSelectionDisabled || saveInFlightRef.current) return;
+    const claudeWasStandby = useKimi && draft.standbyProvider === 'claude';
+    const previous = claudeWasStandby ? 'meta' : useKimi ? 'claude' : 'kimi';
+    const next = useKimi ? 'kimi' : 'claude';
+    updateDraft({
+      useKimi,
+      standbyProvider: claudeWasStandby ? 'meta' : draft.standbyProvider,
+      modeRoles: replaceModeRoleProvider(draft.modeRoles, previous, next),
     });
   };
 
@@ -495,12 +522,21 @@ export function SettingsModal({
                   onChange={(event) => updateStandbyProvider(event.target.value as AIProvider)}
                   className="w-full border border-zinc-300 bg-zinc-50 px-2 py-1.5 text-sm text-zinc-900 outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-sky-600"
                 >
-                  {PROVIDERS.map((provider) => (
+                  {STANDBY_OPTIONS.filter((provider) => !draft.useKimi || provider !== 'claude').map((provider) => (
                     <option key={provider} value={provider}>
-                      {AI_PROVIDERS[provider].name}{provider === 'meta' ? ` — ${t('settings.providersDefault')}` : ''}
+                      {AI_PROVIDERS[displayedProvider(provider, draft.useKimi)].name}{provider === 'meta' ? ` — ${t('settings.providersDefault')}` : ''}
                     </option>
                   ))}
                 </select>
+              </label>
+              <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={draft.useKimi}
+                  disabled={providerSelectionDisabled || saving}
+                  onChange={(event) => updateUseKimi(event.target.checked)}
+                />
+                {t('settings.useKimi')}
               </label>
               {providerSelectionDisabled ? (
                 <p id="settings-providers-unavailable" className="text-xs text-zinc-500 dark:text-zinc-500">
@@ -508,13 +544,13 @@ export function SettingsModal({
                 </p>
               ) : null}
               <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('settings.providers')}>
-                {activeProvidersForStandby(draft.standbyProvider).map((provider) => (
+                {activeProvidersForStandby(draft.standbyProvider, draft.useKimi).map((provider) => (
                   <span key={provider} className="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
                     {AI_PROVIDERS[provider].name} · {t('settings.providerActive')}
                   </span>
                 ))}
                 <span className="rounded-full border border-zinc-300 bg-zinc-100 px-2 py-1 text-xs text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-                  {AI_PROVIDERS[draft.standbyProvider].name} · {t('settings.providerStandby')}
+                  {AI_PROVIDERS[displayedProvider(draft.standbyProvider, draft.useKimi)].name} · {t('settings.providerStandby')}
                 </span>
               </div>
             </section>
@@ -552,7 +588,7 @@ export function SettingsModal({
                           }
                           className="w-full border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-1.5 text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:border-sky-500 dark:focus:border-sky-600"
                         >
-                          {activeProvidersForStandby(draft.standbyProvider).map((provider) => (
+                          {activeProvidersForStandby(draft.standbyProvider, draft.useKimi).map((provider) => (
                             <option key={provider} value={provider}>{AI_PROVIDERS[provider].name}</option>
                           ))}
                         </select>

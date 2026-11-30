@@ -20,7 +20,7 @@ const RESIZER_WIDTH: f64 = 6.0;
 const SETTINGS_NORMALIZATION_CONTAINER_WIDTH: f64 = 1400.0;
 const DEFAULT_SNAPSHOT_REDACTION_TIER: &str = "metadata-only";
 const SNAPSHOT_REDACTION_TIERS: &[&str] = &["metadata-only", "hashes", "prompt-text", "full-local"];
-const PROVIDERS: &[&str] = &["chatgpt", "claude", "gemini", "grok", "meta"];
+const PROVIDERS: &[&str] = &["chatgpt", "claude", "gemini", "grok", "meta", "kimi"];
 const DEFAULT_STANDBY_PROVIDER: &str = "meta";
 const PRESENTATION_STATES: &[&str] = &["chip", "side", "center"];
 
@@ -134,13 +134,16 @@ pub fn normalize_settings_value(settings: Value) -> Value {
             Value::String(tier.to_string()),
         );
 
-        let standby_provider = normalize_standby_provider(map.get("standbyProvider"));
+        let use_kimi = map.get("useKimi").and_then(Value::as_bool).unwrap_or(false);
+        let standby_provider = normalize_standby_provider(map.get("standbyProvider"), use_kimi);
         map.insert(
             "standbyProvider".to_string(),
             Value::String(standby_provider.clone()),
         );
 
-        let presentation = normalize_presentation_value(map.get("presentation"), &standby_provider);
+        map.insert("useKimi".to_string(), Value::Bool(use_kimi));
+        let active = provider_lineup(&standby_provider, use_kimi);
+        let presentation = normalize_presentation_value(map.get("presentation"), &active);
         map.insert("presentation".to_string(), presentation);
     }
     settings
@@ -156,21 +159,52 @@ fn number_value(value: f64) -> Value {
     Value::Number(serde_json::Number::from(value as i64))
 }
 
-fn normalize_standby_provider(value: Option<&Value>) -> String {
+fn normalize_standby_provider(value: Option<&Value>, use_kimi: bool) -> String {
     value
         .and_then(Value::as_str)
-        .filter(|provider| PROVIDERS.contains(provider))
+        .filter(|provider| {
+            *provider != "kimi"
+                && (!use_kimi || *provider != "claude")
+                && PROVIDERS.contains(provider)
+        })
         .unwrap_or(DEFAULT_STANDBY_PROVIDER)
         .to_string()
 }
 
 fn active_providers_for_settings(settings: &Value) -> Vec<&'static str> {
-    let standby_provider = normalize_standby_provider(settings.get("standbyProvider"));
+    let use_kimi = settings
+        .get("useKimi")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let standby_provider = normalize_standby_provider(settings.get("standbyProvider"), use_kimi);
+    provider_lineup(&standby_provider, use_kimi)
+}
+
+fn provider_lineup(standby_provider: &str, use_kimi: bool) -> Vec<&'static str> {
     PROVIDERS
         .iter()
         .copied()
-        .filter(|provider| *provider != standby_provider)
+        .filter(|provider| *provider != standby_provider && *provider != "kimi")
+        .map(|provider| {
+            if use_kimi && provider == "claude" {
+                "kimi"
+            } else {
+                provider
+            }
+        })
         .collect()
+}
+
+fn close_inactive_providers(app: &AppHandle, settings: &Value) -> Result<(), String> {
+    let active = active_providers_for_settings(settings);
+    for provider in PROVIDERS
+        .iter()
+        .copied()
+        .filter(|provider| !active.contains(provider))
+    {
+        crate::webviews::close_standby_provider(app, provider)?;
+    }
+    Ok(())
 }
 
 fn ensure_provider_active_value(settings: &Value, provider: &str) -> Result<(), String> {
@@ -195,8 +229,7 @@ pub(crate) fn ensure_provider_active_locked(app: &AppHandle, provider: &str) -> 
     // to the default lineup, so the native guard uses the same safe Meta-standby default.
     let settings =
         read_settings(&settings_path(app)?).unwrap_or_else(|_| Value::Object(Map::new()));
-    let standby_provider = normalize_standby_provider(settings.get("standbyProvider"));
-    crate::webviews::close_standby_provider(app, &standby_provider)?;
+    close_inactive_providers(app, &settings)?;
     ensure_provider_active_value(&settings, provider)
 }
 
@@ -204,13 +237,13 @@ fn read_settings_for_provider_guard(path: &Path) -> Value {
     read_settings(path).unwrap_or_else(|_| Value::Object(Map::new()))
 }
 
-fn normalize_presentation_value(value: Option<&Value>, standby_provider: &str) -> Value {
+fn normalize_presentation_value(value: Option<&Value>, active: &[&str]) -> Value {
     let input = value.and_then(|value| value.as_object());
     let mut map = Map::new();
     let mut center_seen = false;
 
     for provider in PROVIDERS {
-        let candidate = if *provider == standby_provider {
+        let candidate = if !active.contains(provider) {
             "chip"
         } else {
             input
@@ -312,11 +345,7 @@ pub async fn settings_get(app: AppHandle) -> Result<serde_json::Value, String> {
     let _lifecycle_guard = lock_provider_lifecycle()?;
     let path = settings_path(&app)?;
     let mut settings = normalize_settings_value(read_settings_for_provider_guard(&path));
-    let standby_provider = settings
-        .get("standbyProvider")
-        .and_then(Value::as_str)
-        .unwrap_or(DEFAULT_STANDBY_PROVIDER);
-    crate::webviews::close_standby_provider(&app, standby_provider)?;
+    close_inactive_providers(&app, &settings)?;
     if let Value::Object(map) = &mut settings {
         map.insert(
             "portable".to_string(),
@@ -332,16 +361,10 @@ pub async fn settings_set(app: AppHandle, settings: serde_json::Value) -> Result
     let path = settings_path(&app)?;
     let previous = read_settings(&path).unwrap_or_else(|_| Value::Object(Map::new()));
     let settings = normalize_settings_value(settings);
-    let standby_provider = settings
-        .get("standbyProvider")
-        .and_then(Value::as_str)
-        .unwrap_or(DEFAULT_STANDBY_PROVIDER);
     let bytes = serialized_settings(&settings)?;
     // Prepare and validate the complete write before retiring the new standby. The final atomic
     // replace happens only after the WebView close succeeds.
-    write_atomic_before_replace(&path, &bytes, || {
-        crate::webviews::close_standby_provider(&app, standby_provider)
-    })?;
+    write_atomic_before_replace(&path, &bytes, || close_inactive_providers(&app, &settings))?;
     let changed = |key: &str| {
         previous.get(key).and_then(|value| value.as_str())
             != settings.get(key).and_then(|value| value.as_str())
@@ -646,6 +669,19 @@ mod tests {
                 vec!["chatgpt", "claude", "gemini", "grok"]
             );
         }
+    }
+
+    #[test]
+    fn kimi_replaces_claude_without_enabling_a_fifth_provider() {
+        let settings = normalize_settings_value(json!({ "useKimi": true }));
+        assert_eq!(
+            active_providers_for_settings(&settings),
+            vec!["chatgpt", "kimi", "gemini", "grok"]
+        );
+        assert!(ensure_provider_active_value(&settings, "kimi").is_ok());
+        assert!(ensure_provider_active_value(&settings, "claude").is_err());
+        assert!(ensure_provider_active_value(&settings, "meta").is_err());
+        assert_eq!(settings["presentation"]["claude"], json!("chip"));
     }
 
     #[test]

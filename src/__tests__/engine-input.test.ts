@@ -1572,6 +1572,61 @@ describe('injected engine input hardening', () => {
     expect(keyEventCount(env.input)).toBe(3);
   });
 
+  it('sends one Kimi prompt and completes only after generation ends', async () => {
+    vi.useFakeTimers();
+    const env = createEnv({ inputKind: 'contenteditable' });
+    env.document.execCommandResult = true;
+    env.document.execCommandMutates = true;
+    const handler = await installEngine(env);
+    dispatchAdapter(handler, {
+      provider: 'kimi',
+      thinkingDetectors: ['.thinking'],
+      timing: { doneDelayMs: 2_000, chunkDebounceMs: 0, statusIntervalMs: 1_000_000, backupPollMs: 1_000_000 },
+    });
+    const prompt = 'Synthetic Kimi prompt';
+    let submittedText = '';
+    env.sendButton!.onClick = () => {
+      submittedText = env.input.textContent;
+      env.input.setVisibleText('');
+      env.thinking = true;
+    };
+
+    send(handler, prompt, 'kimi');
+    await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS);
+    expect(submittedText).toBe(prompt);
+
+    const reply = new FakeElement(env.document, 'div', 'Kimi streamed reply');
+    env.responses = [reply];
+    FakeMutationObserver.notify();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(env.emitted.some((message) => message.action === 'RESPONSE_DONE')).toBe(false);
+
+    env.thinking = false;
+    reply.setVisibleText('Kimi final reply');
+    FakeMutationObserver.notify();
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(env.emitted.filter((message) => message.action === 'RESPONSE_DONE')).toEqual([
+      { v: 1, action: 'RESPONSE_DONE', provider: 'kimi', payload: 'Kimi final reply' },
+    ]);
+    expect(env.sendButton?.clickCount).toBe(1);
+  });
+
+  it('reports signed-out Kimi and leaves the guest composer untouched', async () => {
+    vi.useFakeTimers();
+    const env = createEnv({ inputKind: 'contenteditable' });
+    const login = new FakeElement(env.document, 'button');
+    env.detectorElements.set('button.login-button', [login]);
+    const handler = await installEngine(env);
+    dispatchAdapter(handler, { provider: 'kimi', loggedOutDetectors: ['button.login-button'] });
+
+    send(handler, 'synthetic guest test', 'kimi');
+    await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS);
+
+    expect(env.input.textContent).toBe('');
+    expect(env.sendButton?.clickCount).toBe(0);
+    expect(errorDone(env)?.payload).toBe('[Error: Kimi login is required]');
+  });
+
   it('fills the usable ChatGPT composer when the same selector matches a hidden editor', async () => {
     vi.useFakeTimers();
     const env = createEnv({ inputKind: 'textarea' });

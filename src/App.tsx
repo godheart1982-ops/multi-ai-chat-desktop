@@ -378,8 +378,8 @@ export default function App() {
   const replayPanelRef = useRef<ReplayPanel | null>(null);
   const targets = targetSelection.targets;
   const activeProviders = useMemo(
-    () => activeProvidersForStandby(appSettings.standbyProvider),
-    [appSettings.standbyProvider],
+    () => activeProvidersForStandby(appSettings.standbyProvider, appSettings.useKimi),
+    [appSettings.standbyProvider, appSettings.useKimi],
   );
   const centeredProvider = useMemo(() => centerPresentationProvider(presentation), [presentation]);
   const presentationHidden = useMemo(() => {
@@ -1135,7 +1135,7 @@ export default function App() {
 
   const changeProviderPresentation = useCallback(
     async (provider: AIProvider, state: WebviewPresentationState) => {
-      if (!activeProvidersForStandby(settingsRef.current.standbyProvider).includes(provider)) return;
+      if (!activeProvidersForStandby(settingsRef.current.standbyProvider, settingsRef.current.useKimi).includes(provider)) return;
       const generation = beginPresentationTransition(provider);
       const next = setProviderPresentation(presentationRef.current, provider, state);
       if (state === 'center') startCenterTransitionInFlight(provider, generation);
@@ -1235,7 +1235,7 @@ export default function App() {
 
   const forceProviderNativeCenter = useCallback(
     async (provider: AIProvider) => {
-      if (!activeProvidersForStandby(settingsRef.current.standbyProvider).includes(provider)) {
+      if (!activeProvidersForStandby(settingsRef.current.standbyProvider, settingsRef.current.useKimi).includes(provider)) {
         throw new Error(`${provider} is configured as the standby provider`);
       }
       forcedNativeCenterProviderRef.current = provider;
@@ -1484,7 +1484,7 @@ export default function App() {
         presetId,
         roles: workflowRoles,
         targets: workflowTargets,
-        activeProviders: activeProvidersForStandby(snapshotSettings.standbyProvider),
+        activeProviders: activeProvidersForStandby(snapshotSettings.standbyProvider, snapshotSettings.useKimi),
         locale: localeRef.current,
         snapshotPersistence: snapshotSettings.snapshotPersistence,
         snapshotRedactionTier: snapshotSettings.snapshotRedactionTier,
@@ -1578,7 +1578,7 @@ export default function App() {
         const result = await preflightGraph(
           serialGraph,
           workflowRoles,
-          activeProvidersForStandby(settingsRef.current.standbyProvider),
+          activeProvidersForStandby(settingsRef.current.standbyProvider, settingsRef.current.useKimi),
         );
         if (!result.ok) {
           recordEventLog(eventFromWorkflowPreflightBlocked(mode, result.unavailable.length + result.aliased.length));
@@ -1804,7 +1804,7 @@ export default function App() {
 
   const openProviderLogin = useCallback(
     async (provider: AIProvider) => {
-      if (!activeProvidersForStandby(settingsRef.current.standbyProvider).includes(provider)) {
+      if (!activeProvidersForStandby(settingsRef.current.standbyProvider, settingsRef.current.useKimi).includes(provider)) {
         throw new Error(`${provider} is configured as the standby provider`);
       }
       setMessagesMaximized(false);
@@ -1832,32 +1832,28 @@ export default function App() {
   );
 
   const applySavedSettings = (settings: AppSettings) => {
-    const previousStandby = settingsRef.current.standbyProvider;
-    const nextActiveProviders = activeProvidersForStandby(settings.standbyProvider);
-    if (previousStandby !== settings.standbyProvider) {
+    const previous = settingsRef.current;
+    const previousActive = activeProvidersForStandby(previous.standbyProvider, previous.useKimi);
+    const nextActive = activeProvidersForStandby(settings.standbyProvider, settings.useKimi);
+    const removed = previousActive.filter((provider) => !nextActive.includes(provider));
+    const added = nextActive.filter((provider) => !previousActive.includes(provider));
+    if (removed.length > 0) {
+      const replacements = new Map(removed.map((provider, index) => [provider, added[index]]));
       setTargetSelection((current) => {
         if (!current.userTouched) {
-          return { targets: [...nextActiveProviders], defaultsInitialized: true, userTouched: false };
+          return { targets: nextActive, defaultsInitialized: true, userTouched: false };
         }
-        const nextTargets = Array.from(
-          new Set(
-            current.targets
-              .map((provider) => (provider === settings.standbyProvider ? previousStandby : provider))
-              .filter((provider) => nextActiveProviders.includes(provider)),
-          ),
-        );
-        return { ...current, targets: nextTargets, defaultsInitialized: true };
+        const targets = current.targets.map((provider) => replacements.get(provider) ?? provider);
+        return { ...current, targets: [...new Set(targets)].filter((provider) => nextActive.includes(provider)), defaultsInitialized: true };
       });
-      pendingRestore.current.delete(settings.standbyProvider);
-      pendingProviderResetRef.current.delete(settings.standbyProvider);
-      setUserHidden((current) => {
-        const next = new Set(current);
-        next.delete(settings.standbyProvider);
-        return next;
-      });
-      if (statesRef.current[settings.standbyProvider].webview !== 'none') {
-        void host.provider.close(settings.standbyProvider).catch(() => undefined);
+      for (const provider of removed) {
+        pendingRestore.current.delete(provider);
+        pendingProviderResetRef.current.delete(provider);
+        if (statesRef.current[provider].webview !== 'none') {
+          void host.provider.close(provider).catch(() => undefined);
+        }
       }
+      setUserHidden((current) => new Set([...current].filter((provider) => !removed.includes(provider))));
     }
     settingsRef.current = settings;
     presentationRef.current = settings.presentation;

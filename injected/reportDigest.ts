@@ -163,6 +163,7 @@ function classifyPageContext(provider: string, path: string): ReportDigest['page
   const normalized = path.length > 1 ? path.replace(/\/+$/, '') : path;
   const newSessionPaths: Record<string, string[]> = {
     chatgpt: ['/', '/new'],
+    kimi: ['/'],
     claude: ['/new'],
     gemini: ['/app'],
     grok: ['/'],
@@ -170,6 +171,7 @@ function classifyPageContext(provider: string, path: string): ReportDigest['page
   if (newSessionPaths[provider]?.includes(normalized)) return 'new-session';
   const conversationPrefixes: Record<string, string[]> = {
     chatgpt: ['/c/', '/g/'],
+    kimi: ['/chat/'],
     claude: ['/chat/'],
     gemini: ['/app/'],
     grok: ['/c/'],

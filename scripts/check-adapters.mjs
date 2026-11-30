@@ -137,6 +137,11 @@ const expected = {
   },
 };
 
+const kimi = JSON.parse(await readFile(path.join(adapterDir, 'kimi.json'), 'utf8'));
+if (!validate(kimi) || kimi.provider !== 'kimi' || kimi.urls.app !== 'https://www.kimi.com/' || kimi.urls.ssoMatch.length !== 0) {
+  throw new Error('Invalid Kimi adapter or URL scope');
+}
+
 const assertEqual = (actual, expectedValue, label) => {
   const actualJson = JSON.stringify(actual);
   const expectedJson = JSON.stringify(expectedValue);

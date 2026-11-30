@@ -221,6 +221,7 @@ export const zhTW: Record<I18nKey, string> = {
   'settings.providersDescription': '四家啟用、一家備用，切換保留登入。',
   'settings.providersDefault': '預設備用',
   'settings.providersSelect': '備用 AI',
+  'settings.useKimi': '用 Kimi 取代 Claude',
   'settings.providerActive': '已啟用',
   'settings.providerStandby': '備用',
   'settings.modeRoles': '協作角色',
