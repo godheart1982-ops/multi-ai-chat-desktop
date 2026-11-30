@@ -1551,6 +1551,27 @@ describe('injected engine input hardening', () => {
     );
   });
 
+  it('keeps waiting if ChatGPT starts generating during final send verification', async () => {
+    vi.useFakeTimers();
+    const env = createEnv({ inputKind: 'textarea' });
+    const handler = await installEngine(env);
+    dispatchAdapter(handler, { provider: 'chatgpt' });
+
+    send(handler, 'synthetic generation boundary check', 'chatgpt');
+    await vi.advanceTimersByTimeAsync(
+      PRE_SEND_DELAY_MS + CHATGPT_INITIAL_SEND_CONFIRMATION_DELAY_MS + CHATGPT_FALLBACK_SEND_CONFIRMATION_DELAY_MS,
+    );
+    expect(keyEventCount(env.input)).toBe(3);
+    const clicksBeforeGeneration = env.sendButton?.clickCount;
+    const stop = new FakeElement(env.document, 'button');
+    stop.setAttribute('data-testid', 'stop-button');
+    await vi.advanceTimersByTimeAsync(CHATGPT_FALLBACK_SEND_CONFIRMATION_DELAY_MS);
+
+    expect(errorDone(env)).toBeUndefined();
+    expect(env.sendButton?.clickCount).toBe(clicksBeforeGeneration);
+    expect(keyEventCount(env.input)).toBe(3);
+  });
+
   it('fills the usable ChatGPT composer when the same selector matches a hidden editor', async () => {
     vi.useFakeTimers();
     const env = createEnv({ inputKind: 'textarea' });

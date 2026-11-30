@@ -775,10 +775,6 @@ class InactiveSendOperationError extends Error {
     if (!isActiveSendOperation(sendOperation) || !waitingForResponse || !adapter) return;
     if (abortAutomationForChallenge(originalAdapter.provider, true, 'send', sendOperation)) return;
     if (sendStarted(adapter)) return;
-    if (adapter.provider === 'chatgpt' && providerStillGeneratingBeforeSend(adapter.provider)) {
-      logEngine('chatgpt retry suppressed: native generation became visible');
-      return;
-    }
 
     const currentInput = queryInput(adapter);
     if (!currentInput) {
@@ -859,10 +855,6 @@ class InactiveSendOperationError extends Error {
     }
     if (abortAutomationForChallenge(activeAdapter.provider, true, 'send', sendOperation)) return;
     if (sendStarted(activeAdapter)) return;
-    if (activeAdapter.provider === 'chatgpt' && providerStillGeneratingBeforeSend(activeAdapter.provider)) {
-      logEngine('chatgpt final send fallback suppressed: native generation is visible');
-      return;
-    }
 
     const currentInput = queryInput(activeAdapter);
     if (!currentInput) {
@@ -2101,6 +2093,12 @@ class InactiveSendOperationError extends Error {
       // Without an anchor, getLatestResponseCandidate still requires generation observed
       // during this wait and rejects baseline elements/text, user messages, and prompt echoes.
       if (getLatestResponseCandidate()) return true;
+      // Recheck native activity after async composer and button lookups too.
+      // A lagging draft or user bubble must not trigger another send or a false failure.
+      if (chatGptHasStrongActivity()) {
+        logEngine('chatgpt send verification: native generation is visible');
+        return true;
+      }
       // A previously adopted bubble can detach, but an optimistic bubble alone does not
       // prove the composer was consumed. Keep the bounded retry for an idle exact draft.
       if (!anchor && !chatGptUserTurnAnchorLatched) return false;
