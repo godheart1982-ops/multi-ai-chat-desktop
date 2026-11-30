@@ -183,9 +183,21 @@ pub(crate) fn get_adapter(provider: &str) -> Result<Adapter, String> {
         .ok_or_else(|| format!("unknown provider: {provider}"))
 }
 
+const BUNDLED_ADAPTERS: &[(&str, &str)] = &[
+    ("chatgpt", include_str!("../../adapters/chatgpt.json")),
+    ("claude", include_str!("../../adapters/claude.json")),
+    ("gemini", include_str!("../../adapters/gemini.json")),
+    ("grok", include_str!("../../adapters/grok.json")),
+    ("meta", include_str!("../../adapters/meta.json")),
+    ("kimi", include_str!("../../adapters/kimi.json")),
+];
+
+pub(crate) fn bundled_provider_ids() -> impl Iterator<Item = &'static str> {
+    BUNDLED_ADAPTERS.iter().map(|&(provider, _)| provider)
+}
+
 pub(crate) fn all_provider_states() -> Vec<String> {
-    let mut providers = vec!["chatgpt", "claude", "gemini", "grok", "meta", "kimi"]
-        .into_iter()
+    let mut providers = bundled_provider_ids()
         .map(str::to_string)
         .collect::<Vec<_>>();
     providers.sort();
@@ -208,14 +220,7 @@ fn init_adapters() {
     }
     let mut map = HashMap::new();
     let mut broken = HashSet::new();
-    for (provider, text) in [
-        ("chatgpt", include_str!("../../adapters/chatgpt.json")),
-        ("claude", include_str!("../../adapters/claude.json")),
-        ("gemini", include_str!("../../adapters/gemini.json")),
-        ("grok", include_str!("../../adapters/grok.json")),
-        ("meta", include_str!("../../adapters/meta.json")),
-        ("kimi", include_str!("../../adapters/kimi.json")),
-    ] {
+    for &(provider, text) in BUNDLED_ADAPTERS {
         match serde_json::from_str::<Adapter>(text)
             .map_err(|error| error.to_string())
             .and_then(|adapter| {

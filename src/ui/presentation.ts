@@ -1,10 +1,11 @@
-import { AI_PROVIDERS, DEFAULT_STANDBY_PROVIDER } from '../../shared/constants';
+import { ALL_AI_PROVIDERS, DEFAULT_FREE_TARGET_PROVIDERS } from '../../shared/constants';
 import type { AIProvider, ProviderState } from '../../shared/types';
 
 export type WebviewPresentationState = 'chip' | 'side' | 'center';
 export type PresentationByProvider = Record<AIProvider, WebviewPresentationState>;
 
-const PROVIDERS = Object.keys(AI_PROVIDERS) as AIProvider[];
+const PROVIDERS: readonly AIProvider[] = ALL_AI_PROVIDERS;
+const DEFAULT_ACTIVE_PROVIDERS: readonly AIProvider[] = DEFAULT_FREE_TARGET_PROVIDERS;
 const PRESENTATION_STATES = ['chip', 'side', 'center'] as const satisfies readonly WebviewPresentationState[];
 
 export function isWebviewPresentationState(value: unknown): value is WebviewPresentationState {
@@ -39,7 +40,7 @@ export function normalizePresentation(value: unknown, fallback: PresentationByPr
 }
 
 function defaultPresentationState(provider: AIProvider): WebviewPresentationState {
-  return provider === DEFAULT_STANDBY_PROVIDER || provider === 'kimi' ? 'chip' : 'side';
+  return DEFAULT_ACTIVE_PROVIDERS.includes(provider) ? 'side' : 'chip';
 }
 
 export function setProviderPresentation(

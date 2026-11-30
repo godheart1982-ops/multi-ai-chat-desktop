@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applyStandbyProviderToLiveSettings } from '../ui/SettingsModal';
+import { applyActiveProvidersToLiveSettings } from '../ui/SettingsModal';
 import { createSettingsPersistence } from '../ui/settingsPersistence';
 import { defaultSettings, type AppSettings } from '../ui/settingsModel';
 
@@ -26,7 +26,7 @@ function storeWith(settings: AppSettings) {
 }
 
 describe('settings persistence', () => {
-  it('applies a standby swap over the latest live provider state', () => {
+  it('applies a provider swap over the latest live provider state', () => {
     const live = defaultSettings();
     live.openProviders = ['chatgpt', 'claude', 'grok'];
     live.presentation = {
@@ -37,7 +37,7 @@ describe('settings persistence', () => {
       meta: 'chip',
     };
 
-    const result = applyStandbyProviderToLiveSettings('meta', 'grok', live.openProviders, live.presentation);
+    const result = applyActiveProvidersToLiveSettings(live.activeProviders, ['chatgpt', 'claude', 'gemini', 'meta'], live.openProviders, live.presentation);
 
     expect(result.openProviders).toEqual(['chatgpt', 'claude']);
     expect(result.presentation).toEqual({
@@ -50,12 +50,12 @@ describe('settings persistence', () => {
     expect(live.presentation.meta).toBe('chip');
   });
 
-  it('preserves live provider state when the standby provider is unchanged', () => {
+  it('preserves live provider state when the lineup is unchanged', () => {
     const live = defaultSettings();
     live.openProviders = ['chatgpt'];
     live.presentation = { ...live.presentation, chatgpt: 'center' };
 
-    const result = applyStandbyProviderToLiveSettings('meta', 'meta', live.openProviders, live.presentation);
+    const result = applyActiveProvidersToLiveSettings(live.activeProviders, live.activeProviders, live.openProviders, live.presentation);
 
     expect(result).toEqual({ openProviders: live.openProviders, presentation: live.presentation });
     expect(result.openProviders).not.toBe(live.openProviders);

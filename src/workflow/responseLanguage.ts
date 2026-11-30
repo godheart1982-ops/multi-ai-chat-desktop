@@ -14,12 +14,12 @@ export interface ResponseLanguagePolicy {
 
 const LOCALE_NAMES: Record<Locale, string> = {
   en: 'English (en)',
+  'zh-CN': 'Simplified Chinese (zh-CN)',
   'zh-TW': 'Traditional Chinese (zh-TW)',
   ja: 'Japanese (ja)',
   de: 'German (de)',
 };
 
-const LOCALES = new Set<Locale>(['en', 'zh-TW', 'ja', 'de']);
 const POLICY_TAG_PATTERN = /<response-language-policy version="(\d+)" setting="([^"]+)" interface-locale="([^"]+)">/g;
 
 export function createResponseLanguagePolicy(
@@ -40,7 +40,7 @@ export function isResponseLanguagePolicy(value: unknown): value is ResponseLangu
     policy.version === RESPONSE_LANGUAGE_POLICY_VERSION &&
     isResponseLanguageSetting(policy.setting) &&
     typeof policy.interfaceLocale === 'string' &&
-    LOCALES.has(policy.interfaceLocale as Locale)
+    Object.prototype.hasOwnProperty.call(LOCALE_NAMES, policy.interfaceLocale)
   );
 }
 

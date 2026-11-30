@@ -541,7 +541,8 @@ class InactiveSendOperationError extends Error {
       bridge.emit({ v: 1, action: 'STATUS_REPORT', payload: { dom: 'unknown', bootId: bridge.bootId } });
       return;
     }
-    let login: 'logged_in' | 'logged_out' | 'blocked' = 'logged_out';
+    let login: 'logged_in' | 'logged_out' | 'blocked' | 'unknown' = 'logged_out';
+    const thinking = isGenerating();
     if (isProviderChallengeActive(adapter.provider)) {
       login = 'blocked';
     } else if (adapter.provider === 'meta' && queryInput(adapter) !== null) {
@@ -553,18 +554,21 @@ class InactiveSendOperationError extends Error {
       login = 'logged_out';
     } else if (
       hasDetector(adapter.loginDetectors) ||
+      (adapter.provider === 'kimi' && thinking) ||
       (adapter.provider === 'grok' &&
         (queryInput(adapter) !== null || queryFirstVisible([GROK_LIVE_STOP_BUTTON_SELECTOR]) !== null))
     ) {
       login = 'logged_in';
     } else if (adapter.provider === 'gemini' && location.hostname === 'gemini.google.com') {
       login = 'blocked';
+    } else if (adapter.provider === 'kimi') {
+      login = 'unknown';
     }
     bridge.emit({
       v: 1,
       action: 'STATUS_REPORT',
       provider: adapter.provider,
-      payload: { dom: 'ready', login, thinking: isGenerating(), bootId: bridge.bootId },
+      payload: { dom: 'ready', login, thinking, bootId: bridge.bootId },
     });
   }
 
@@ -1704,6 +1708,12 @@ class InactiveSendOperationError extends Error {
 
   function lastTurnIncomplete(): boolean {
     if (!waitingForResponse || !adapter || !lastResponseText) return false;
+    if (adapter.provider === 'kimi') {
+      const response = getLatestResponseCandidate();
+      // A search turn can render an opening paragraph before the assistant adds its reply actions.
+      const turn = response?.element.closest('.segment-assistant');
+      return !turn?.querySelector('.segment-assistant-actions .speech-button');
+    }
     const signal = TURN_COMPLETION_SIGNALS[adapter.provider];
     if (!signal) return false;
     const response = getLatestResponseCandidate();
@@ -1723,7 +1733,7 @@ class InactiveSendOperationError extends Error {
       !waitingForResponse ||
       expectedGeneration !== activeResponseGeneration ||
       !adapter ||
-      !TURN_COMPLETION_SIGNALS[adapter.provider] ||
+      (!TURN_COMPLETION_SIGNALS[adapter.provider] && adapter.provider !== 'kimi') ||
       !lastResponseText ||
       thinking ||
       strongTurnActivity ||

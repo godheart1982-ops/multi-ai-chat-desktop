@@ -97,7 +97,7 @@ import { processingAfterSend, processingAfterSettle, processingAfterWorkflowStat
 import { Resizer } from './ui/Resizer';
 import { SettingsModal } from './ui/SettingsModal';
 import {
-  activeProvidersForStandby,
+  activeProviderReplacements,
   defaultSettings,
   mergeSettings,
   normalizeSettings,
@@ -377,10 +377,7 @@ export default function App() {
   const pullBridge = useRef(new Map<AIProvider, PullBridgeState>());
   const replayPanelRef = useRef<ReplayPanel | null>(null);
   const targets = targetSelection.targets;
-  const activeProviders = useMemo(
-    () => activeProvidersForStandby(appSettings.standbyProvider, appSettings.useKimi),
-    [appSettings.standbyProvider, appSettings.useKimi],
-  );
+  const activeProviders = appSettings.activeProviders;
   const centeredProvider = useMemo(() => centerPresentationProvider(presentation), [presentation]);
   const presentationHidden = useMemo(() => {
     const next = new Set(centerHidden);
@@ -1135,7 +1132,7 @@ export default function App() {
 
   const changeProviderPresentation = useCallback(
     async (provider: AIProvider, state: WebviewPresentationState) => {
-      if (!activeProvidersForStandby(settingsRef.current.standbyProvider, settingsRef.current.useKimi).includes(provider)) return;
+      if (!settingsRef.current.activeProviders.includes(provider)) return;
       const generation = beginPresentationTransition(provider);
       const next = setProviderPresentation(presentationRef.current, provider, state);
       if (state === 'center') startCenterTransitionInFlight(provider, generation);
@@ -1235,8 +1232,8 @@ export default function App() {
 
   const forceProviderNativeCenter = useCallback(
     async (provider: AIProvider) => {
-      if (!activeProvidersForStandby(settingsRef.current.standbyProvider, settingsRef.current.useKimi).includes(provider)) {
-        throw new Error(`${provider} is configured as the standby provider`);
+      if (!settingsRef.current.activeProviders.includes(provider)) {
+        throw new Error(`${provider} is disabled in Settings`);
       }
       forcedNativeCenterProviderRef.current = provider;
       setCenterSurfaceMode('native');
@@ -1484,7 +1481,7 @@ export default function App() {
         presetId,
         roles: workflowRoles,
         targets: workflowTargets,
-        activeProviders: activeProvidersForStandby(snapshotSettings.standbyProvider, snapshotSettings.useKimi),
+        activeProviders: snapshotSettings.activeProviders,
         locale: localeRef.current,
         snapshotPersistence: snapshotSettings.snapshotPersistence,
         snapshotRedactionTier: snapshotSettings.snapshotRedactionTier,
@@ -1578,7 +1575,7 @@ export default function App() {
         const result = await preflightGraph(
           serialGraph,
           workflowRoles,
-          activeProvidersForStandby(settingsRef.current.standbyProvider, settingsRef.current.useKimi),
+          settingsRef.current.activeProviders,
         );
         if (!result.ok) {
           recordEventLog(eventFromWorkflowPreflightBlocked(mode, result.unavailable.length + result.aliased.length));
@@ -1804,8 +1801,8 @@ export default function App() {
 
   const openProviderLogin = useCallback(
     async (provider: AIProvider) => {
-      if (!activeProvidersForStandby(settingsRef.current.standbyProvider, settingsRef.current.useKimi).includes(provider)) {
-        throw new Error(`${provider} is configured as the standby provider`);
+      if (!settingsRef.current.activeProviders.includes(provider)) {
+        throw new Error(`${provider} is disabled in Settings`);
       }
       setMessagesMaximized(false);
       for (let attempt = 0; attempt < 8 && overlayGuardOpenRef.current; attempt += 1) {
@@ -1833,12 +1830,11 @@ export default function App() {
 
   const applySavedSettings = (settings: AppSettings) => {
     const previous = settingsRef.current;
-    const previousActive = activeProvidersForStandby(previous.standbyProvider, previous.useKimi);
-    const nextActive = activeProvidersForStandby(settings.standbyProvider, settings.useKimi);
+    const previousActive = previous.activeProviders;
+    const nextActive = settings.activeProviders;
     const removed = previousActive.filter((provider) => !nextActive.includes(provider));
-    const added = nextActive.filter((provider) => !previousActive.includes(provider));
     if (removed.length > 0) {
-      const replacements = new Map(removed.map((provider, index) => [provider, added[index]]));
+      const replacements = activeProviderReplacements(previousActive, nextActive);
       setTargetSelection((current) => {
         if (!current.userTouched) {
           return { targets: nextActive, defaultsInitialized: true, userTouched: false };

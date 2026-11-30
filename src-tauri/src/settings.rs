@@ -9,9 +9,9 @@ use tauri_plugin_opener::OpenerExt;
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 static PROVIDER_LIFECYCLE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 const DEFAULT_LANGUAGE: &str = "system";
-const LANGUAGES: &[&str] = &["system", "en", "zh-TW", "ja", "de"];
+const LANGUAGES: &[&str] = &["system", "en", "zh-CN", "zh-TW", "ja", "de"];
 const DEFAULT_RESPONSE_LANGUAGE: &str = "auto";
-const RESPONSE_LANGUAGES: &[&str] = &["auto", "en", "zh-TW", "ja", "de"];
+const RESPONSE_LANGUAGES: &[&str] = &["auto", "en", "zh-CN", "zh-TW", "ja", "de"];
 const DEFAULT_LAYOUT_MODE: &str = "focus";
 const DEFAULT_FOCUS_PANE_WIDTH: f64 = 620.0;
 const MIN_FOCUS_PANE_WIDTH: f64 = 420.0;
@@ -20,7 +20,8 @@ const RESIZER_WIDTH: f64 = 6.0;
 const SETTINGS_NORMALIZATION_CONTAINER_WIDTH: f64 = 1400.0;
 const DEFAULT_SNAPSHOT_REDACTION_TIER: &str = "metadata-only";
 const SNAPSHOT_REDACTION_TIERS: &[&str] = &["metadata-only", "hashes", "prompt-text", "full-local"];
-const PROVIDERS: &[&str] = &["chatgpt", "claude", "gemini", "grok", "meta", "kimi"];
+const LEGACY_PROVIDERS: &[&str] = &["chatgpt", "claude", "gemini", "grok", "meta"];
+const ACTIVE_PROVIDER_COUNT: usize = 4;
 const DEFAULT_STANDBY_PROVIDER: &str = "meta";
 const PRESENTATION_STATES: &[&str] = &["chip", "side", "center"];
 
@@ -75,6 +76,7 @@ pub fn normalize_settings_value(settings: Value) -> Value {
         Value::Object(map) => Value::Object(map),
         _ => Value::Object(Map::new()),
     };
+    let active = active_providers_for_settings(&settings);
     if let Value::Object(map) = &mut settings {
         let language = map
             .get("language")
@@ -134,15 +136,9 @@ pub fn normalize_settings_value(settings: Value) -> Value {
             Value::String(tier.to_string()),
         );
 
-        let use_kimi = map.get("useKimi").and_then(Value::as_bool).unwrap_or(false);
-        let standby_provider = normalize_standby_provider(map.get("standbyProvider"), use_kimi);
-        map.insert(
-            "standbyProvider".to_string(),
-            Value::String(standby_provider.clone()),
-        );
-
-        map.insert("useKimi".to_string(), Value::Bool(use_kimi));
-        let active = provider_lineup(&standby_provider, use_kimi);
+        map.remove("standbyProvider");
+        map.remove("useKimi");
+        map.insert("activeProviders".to_string(), serde_json::json!(active));
         let presentation = normalize_presentation_value(map.get("presentation"), &active);
         map.insert("presentation".to_string(), presentation);
     }
@@ -159,32 +155,36 @@ fn number_value(value: f64) -> Value {
     Value::Number(serde_json::Number::from(value as i64))
 }
 
-fn normalize_standby_provider(value: Option<&Value>, use_kimi: bool) -> String {
-    value
-        .and_then(Value::as_str)
-        .filter(|provider| {
-            *provider != "kimi"
-                && (!use_kimi || *provider != "claude")
-                && PROVIDERS.contains(provider)
-        })
-        .unwrap_or(DEFAULT_STANDBY_PROVIDER)
-        .to_string()
-}
-
 fn active_providers_for_settings(settings: &Value) -> Vec<&'static str> {
+    if let Some(items) = settings.get("activeProviders").and_then(Value::as_array) {
+        let mut active = Vec::with_capacity(ACTIVE_PROVIDER_COUNT);
+        for item in items {
+            let provider =
+                crate::adapters::bundled_provider_ids().find(|id| Some(*id) == item.as_str());
+            if let Some(provider) = provider.filter(|id| !active.contains(id)) {
+                active.push(provider);
+            }
+        }
+        if active.len() == ACTIVE_PROVIDER_COUNT && items.len() == ACTIVE_PROVIDER_COUNT {
+            return active;
+        }
+    }
+
     let use_kimi = settings
         .get("useKimi")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    let standby_provider = normalize_standby_provider(settings.get("standbyProvider"), use_kimi);
-    provider_lineup(&standby_provider, use_kimi)
-}
-
-fn provider_lineup(standby_provider: &str, use_kimi: bool) -> Vec<&'static str> {
-    PROVIDERS
+    let standby = settings
+        .get("standbyProvider")
+        .and_then(Value::as_str)
+        .filter(|provider| {
+            LEGACY_PROVIDERS.contains(provider) && (!use_kimi || *provider != "claude")
+        })
+        .unwrap_or(DEFAULT_STANDBY_PROVIDER);
+    LEGACY_PROVIDERS
         .iter()
         .copied()
-        .filter(|provider| *provider != standby_provider && *provider != "kimi")
+        .filter(|provider| *provider != standby)
         .map(|provider| {
             if use_kimi && provider == "claude" {
                 "kimi"
@@ -197,25 +197,23 @@ fn provider_lineup(standby_provider: &str, use_kimi: bool) -> Vec<&'static str> 
 
 fn close_inactive_providers(app: &AppHandle, settings: &Value) -> Result<(), String> {
     let active = active_providers_for_settings(settings);
-    for provider in PROVIDERS
-        .iter()
-        .copied()
-        .filter(|provider| !active.contains(provider))
+    for provider in
+        crate::adapters::bundled_provider_ids().filter(|provider| !active.contains(&provider))
     {
-        crate::webviews::close_standby_provider(app, provider)?;
+        crate::webviews::close_inactive_provider(app, provider)?;
     }
     Ok(())
 }
 
 fn ensure_provider_active_value(settings: &Value, provider: &str) -> Result<(), String> {
-    if !PROVIDERS.contains(&provider) {
+    if !crate::adapters::bundled_provider_ids().any(|id| id == provider) {
         return Err(format!("unknown provider: {provider}"));
     }
     if active_providers_for_settings(settings).contains(&provider) {
         return Ok(());
     }
     Err(format!(
-        "{provider} is configured as the standby provider; select it in Settings before opening it"
+        "{provider} is disabled; enable it in Settings before opening it"
     ))
 }
 
@@ -226,7 +224,7 @@ pub(crate) fn ensure_provider_active(app: &AppHandle, provider: &str) -> Result<
 
 pub(crate) fn ensure_provider_active_locked(app: &AppHandle, provider: &str) -> Result<(), String> {
     // A damaged settings file must not brick every provider command. Startup already falls back
-    // to the default lineup, so the native guard uses the same safe Meta-standby default.
+    // to the default lineup, so the native guard uses the same safe default lineup.
     let settings =
         read_settings(&settings_path(app)?).unwrap_or_else(|_| Value::Object(Map::new()));
     close_inactive_providers(app, &settings)?;
@@ -242,12 +240,12 @@ fn normalize_presentation_value(value: Option<&Value>, active: &[&str]) -> Value
     let mut map = Map::new();
     let mut center_seen = false;
 
-    for provider in PROVIDERS {
-        let candidate = if !active.contains(provider) {
+    for provider in crate::adapters::bundled_provider_ids() {
+        let candidate = if !active.contains(&provider) {
             "chip"
         } else {
             input
-                .and_then(|object| object.get(*provider))
+                .and_then(|object| object.get(provider))
                 .and_then(|value| value.as_str())
                 .filter(|value| PRESENTATION_STATES.contains(value))
                 .unwrap_or("side")
@@ -262,10 +260,7 @@ fn normalize_presentation_value(value: Option<&Value>, active: &[&str]) -> Value
         } else {
             candidate
         };
-        map.insert(
-            (*provider).to_string(),
-            Value::String(normalized.to_string()),
-        );
+        map.insert(provider.to_string(), Value::String(normalized.to_string()));
     }
 
     Value::Object(map)
@@ -362,8 +357,8 @@ pub async fn settings_set(app: AppHandle, settings: serde_json::Value) -> Result
     let previous = read_settings(&path).unwrap_or_else(|_| Value::Object(Map::new()));
     let settings = normalize_settings_value(settings);
     let bytes = serialized_settings(&settings)?;
-    // Prepare and validate the complete write before retiring the new standby. The final atomic
-    // replace happens only after the WebView close succeeds.
+    // Prepare and validate the complete write before closing disabled providers. The final atomic
+    // replace happens only after their WebViews close.
     write_atomic_before_replace(&path, &bytes, || close_inactive_providers(&app, &settings))?;
     let changed = |key: &str| {
         previous.get(key).and_then(|value| value.as_str())
@@ -581,8 +576,7 @@ mod tests {
                 "focusPaneWidth": 620,
                 "snapshotPersistence": false,
                 "snapshotRedactionTier": "metadata-only",
-                "standbyProvider": "meta",
-                "useKimi": false,
+                "activeProviders": ["chatgpt", "claude", "gemini", "grok"],
                 "presentation": {
                     "chatgpt": "side",
                     "claude": "side",
@@ -611,8 +605,7 @@ mod tests {
                 "focusPaneWidth": 620,
                 "snapshotPersistence": true,
                 "snapshotRedactionTier": "full-local",
-                "standbyProvider": "meta",
-                "useKimi": false,
+                "activeProviders": ["chatgpt", "claude", "gemini", "grok"],
                 "presentation": {
                     "chatgpt": "chip",
                     "claude": "center",
@@ -642,8 +635,7 @@ mod tests {
                 "focusPaneWidth": 620,
                 "snapshotPersistence": false,
                 "snapshotRedactionTier": "metadata-only",
-                "standbyProvider": "meta",
-                "useKimi": false,
+                "activeProviders": ["chatgpt", "claude", "gemini", "grok"],
                 "presentation": {
                     "chatgpt": "center",
                     "claude": "side",
@@ -660,7 +652,7 @@ mod tests {
     fn normalizes_standby_provider_and_keeps_exactly_four_active() {
         for standby in ["chatgpt", "claude", "gemini", "grok", "meta"] {
             let normalized = normalize_settings_value(json!({ "standbyProvider": standby }));
-            assert_eq!(normalized.get("standbyProvider"), Some(&json!(standby)));
+            assert!(normalized.get("standbyProvider").is_none());
 
             let active = active_providers_for_settings(&normalized);
             assert_eq!(active.len(), 4);
@@ -669,7 +661,7 @@ mod tests {
 
         for invalid in [json!(null), json!("unknown"), json!(42)] {
             let normalized = normalize_settings_value(json!({ "standbyProvider": invalid }));
-            assert_eq!(normalized.get("standbyProvider"), Some(&json!("meta")));
+            assert!(normalized.get("standbyProvider").is_none());
             assert_eq!(
                 active_providers_for_settings(&normalized),
                 vec!["chatgpt", "claude", "gemini", "grok"]
@@ -691,6 +683,24 @@ mod tests {
     }
 
     #[test]
+    fn accepts_an_explicit_lineup_with_both_kimi_and_claude() {
+        let settings = normalize_settings_value(json!({
+            "activeProviders": ["kimi", "claude", "meta", "grok"],
+            "useKimi": true,
+            "standbyProvider": "grok"
+        }));
+        assert_eq!(
+            active_providers_for_settings(&settings),
+            vec!["kimi", "claude", "meta", "grok"]
+        );
+        assert!(settings.get("useKimi").is_none());
+        assert!(ensure_provider_active_value(&settings, "chatgpt").is_err());
+        assert!(ensure_provider_active_value(&settings, "kimi").is_ok());
+        assert!(ensure_provider_active_value(&settings, "claude").is_ok());
+        assert_eq!(settings["presentation"]["meta"], json!("side"));
+    }
+
+    #[test]
     fn standby_provider_is_denied_until_selected() {
         let default_settings = json!({});
         for provider in ["chatgpt", "claude", "gemini", "grok"] {
@@ -698,7 +708,7 @@ mod tests {
         }
         assert_eq!(
             ensure_provider_active_value(&default_settings, "meta").unwrap_err(),
-            "meta is configured as the standby provider; select it in Settings before opening it"
+            "meta is disabled; enable it in Settings before opening it"
         );
 
         let grok_standby = json!({ "standbyProvider": "grok" });
@@ -734,6 +744,10 @@ mod tests {
     #[test]
     fn normalizes_language_setting_to_supported_values() {
         assert_eq!(
+            normalize_settings_value(json!({ "language": "zh-CN" })).get("language"),
+            Some(&json!("zh-CN"))
+        );
+        assert_eq!(
             normalize_settings_value(json!({ "language": "en" })).get("language"),
             Some(&json!("en"))
         );
@@ -761,7 +775,7 @@ mod tests {
 
     #[test]
     fn normalizes_response_language_setting_to_supported_values() {
-        for language in ["auto", "en", "zh-TW", "ja", "de"] {
+        for language in ["auto", "en", "zh-CN", "zh-TW", "ja", "de"] {
             assert_eq!(
                 normalize_settings_value(json!({ "responseLanguage": language }))
                     .get("responseLanguage"),

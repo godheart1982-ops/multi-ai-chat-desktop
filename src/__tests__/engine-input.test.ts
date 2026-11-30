@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import chatgptAdapterSeed from '../../adapters/chatgpt.json';
 import claudeAdapterSeed from '../../adapters/claude.json';
 import grokAdapterSeed from '../../adapters/grok.json';
+import kimiAdapterSeed from '../../adapters/kimi.json';
 import type { AIProvider, BridgeMessage } from '../../shared/types';
 
 const PRE_SEND_DELAY_MS = 800;
@@ -1572,37 +1573,61 @@ describe('injected engine input hardening', () => {
     expect(keyEventCount(env.input)).toBe(3);
   });
 
-  it('sends one Kimi prompt and completes only after generation ends', async () => {
+  it('keeps Kimi connected and waits for the final reply after a search preamble', async () => {
     vi.useFakeTimers();
     const env = createEnv({ inputKind: 'contenteditable' });
     env.document.execCommandResult = true;
     env.document.execCommandMutates = true;
+    const editor = new FakeElement(env.document, 'div');
+    editor.setAttribute('class', 'chat-editor');
+    env.input.setAttribute('class', 'chat-input-editor');
+    env.input.setAttribute('contenteditable', 'true');
+    editor.appendChild(env.input);
+    env.detectorElements.set(kimiAdapterSeed.sendButtonSelectors[0], [env.sendButton!]);
     const handler = await installEngine(env);
     dispatchAdapter(handler, {
+      ...kimiAdapterSeed,
       provider: 'kimi',
-      thinkingDetectors: ['.thinking'],
+      inputStrategy: 'default',
+      sendStrategy: 'click',
       timing: { doneDelayMs: 2_000, chunkDebounceMs: 0, statusIntervalMs: 1_000_000, backupPollMs: 1_000_000 },
     });
+    expect(env.emitted.at(-1)).toMatchObject({ action: 'STATUS_REPORT', payload: { login: 'logged_in' } });
+
     const prompt = 'Synthetic Kimi prompt';
     let submittedText = '';
     env.sendButton!.onClick = () => {
       submittedText = env.input.textContent;
       env.input.setVisibleText('');
-      env.thinking = true;
+      env.input.setAttribute('contenteditable', 'false');
+      env.sendButton!.setAttribute('class', 'send-button-container disabled stop');
     };
 
     send(handler, prompt, 'kimi');
     await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS);
     expect(submittedText).toBe(prompt);
 
-    const reply = new FakeElement(env.document, 'div', 'Kimi streamed reply');
-    env.responses = [reply];
+    handler({ v: 1, action: 'CHECK_STATUS', provider: 'kimi' } as BridgeMessage);
+    expect(env.emitted.at(-1)).toMatchObject({ action: 'STATUS_REPORT', payload: { login: 'logged_in', thinking: true } });
+
+    const turn = new FakeElement(env.document, 'div');
+    turn.setAttribute('class', 'segment-assistant');
+    const reply = new FakeElement(env.document, 'div', 'Kimi search preamble');
+    env.detectorElements.set(kimiAdapterSeed.responseSelectors[1], [reply]);
+    turn.appendChild(reply);
+    env.sendButton!.setAttribute('class', 'send-button-container disabled');
     FakeMutationObserver.notify();
     await vi.advanceTimersByTimeAsync(3_000);
     expect(env.emitted.some((message) => message.action === 'RESPONSE_DONE')).toBe(false);
 
-    env.thinking = false;
+    env.input.setAttribute('contenteditable', 'true');
     reply.setVisibleText('Kimi final reply');
+    const actions = new FakeElement(env.document, 'div');
+    actions.setAttribute('class', 'segment-assistant-actions');
+    const readAloud = new FakeElement(env.document, 'button');
+    readAloud.setAttribute('class', 'speech-button');
+    turn.appendChild(actions);
+    actions.appendChild(readAloud);
     FakeMutationObserver.notify();
     await vi.advanceTimersByTimeAsync(4_000);
     expect(env.emitted.filter((message) => message.action === 'RESPONSE_DONE')).toEqual([
@@ -1618,6 +1643,7 @@ describe('injected engine input hardening', () => {
     env.detectorElements.set('button.login-button', [login]);
     const handler = await installEngine(env);
     dispatchAdapter(handler, { provider: 'kimi', loggedOutDetectors: ['button.login-button'] });
+    expect(env.emitted.at(-1)).toMatchObject({ action: 'STATUS_REPORT', payload: { login: 'logged_out' } });
 
     send(handler, 'synthetic guest test', 'kimi');
     await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS);

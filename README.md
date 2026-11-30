@@ -1,201 +1,102 @@
 # Multi-AI Chat Desktop
 
-**English** · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · [Deutsch](./README.de.md)
+**简体中文** · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · [日本語](./README.ja.md) · [Deutsch](./README.de.md)
 
-Ask once. Let four signed-in AI web sessions answer, review, challenge, and refine one another. **ChatGPT, Claude, Gemini, and Grok remain the default lineup; Meta AI is an experimental fifth standby option in Settings.** Multi-AI Chat Desktop is a Tauri 2 workflow hub, not four chat windows placed side by side.
+Multi-AI Chat Desktop 是基于 Tauri 2 的多 AI 协作桌面应用。输入一个问题，最多让四个已登录的 AI 网页端并行回答，或按工作流分工、审查和汇总。**ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi 六选四。** 新用户默认启用 ChatGPT、Claude、Gemini 和 Grok。
 
-[**Visit the official website →**](https://ted-h-com.github.io/multi-ai-chat-desktop/) · [Download v1.9.8](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8) · [All releases](https://github.com/TED-H-com/multi-ai-chat-desktop/releases) · MIT · no API keys · no analytics
+[上游官网](https://ted-h-com.github.io/multi-ai-chat-desktop/) · [上游 v1.9.8 下载](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8) · [上游发布记录](https://github.com/TED-H-com/multi-ai-chat-desktop/releases) · [MIT 许可证](./LICENSE)
 
-> This app automates provider web pages you already use. Provider UI changes can temporarily break an adapter, and automated use may be subject to each provider's terms. Use only accounts and content you are authorized to use. The app never bypasses login, subscription, age, rate-limit, or security checks.
+## 近期更新
 
-> **Project status:** six presets, five underlying workflow modes, snapshot/replay tools, and the optional AI-Sister Commemorative Edition remain feature-frozen. ChatGPT and Claude compatibility repairs, safer reply delivery, and security maintenance are included in this desktop update.
+- **六选四。** 在 **设置 → 启用的 AI** 中任选四家。更换时先取消勾选一家，再勾选另一家，凑齐四家即可保存。Claude、Kimi 和 Meta AI 可以同时启用。旧设置会自动迁移，切换会保留各家的本地登录资料，并更新受影响的工作流角色和发送目标。
+- **Kimi 网页端。** Kimi 作为独立选项接入，无需 API Key。适配器可以识别对话中的可用输入框，并结合思考、工具调用和回答完成信号，减少生成中的连接状态误判和提前结束。
+- **Grok 连接状态。** Windows 上漏收 WebView2 标题事件时，应用会重新读取网页标题，并在标记「状态过期」前核对最新状态，减少 Grok 网页仍登录时的误报。
+- **ChatGPT 自动发送。** 自动输入会选择当前可见的编辑器，发送确认会持续识别生成状态，减少误报发送失败和重复重试。
+- **简体中文。** 在设置中可分别为「界面语言」和「回复语言」选择简体中文。界面跟随系统时可识别简体中文地区设置。回复语言选「自动」时，优先遵循当前问题里的明确语言要求。
 
-## Install first
+以上更新适用于本分支。可按[开发与源码运行](#开发与源码运行)启动本仓库的版本。下方的安装包和旧版发布说明来自上游。
 
-Get the current stable release from the [**v1.9.8 download page**](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8).
+## 安装与登录
 
-| Platform | Download | First-launch note |
+上游提供 [v1.9.8 安装包](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8)。
+
+| 平台 | 下载文件 | 首次启动 |
 |---|---|---|
-| **Windows 10/11 x64** | `x64-setup.exe` or portable `.zip` | Artifacts are unsigned, so SmartScreen may warn. WebView2 is normally present; the installer can fetch it when missing. |
-| **macOS Apple Silicon** | `aarch64.dmg` | Ad-hoc signed, not Apple-notarized. No Intel build is published. Follow the steps below on first launch. |
-| **Linux x86_64** | `.AppImage` | Run `chmod +x Multi-AI*.AppImage`. Ubuntu 22.04 / Debian 12 or newer is recommended. |
+| Windows 10/11 x64 | `x64-setup.exe` 或便携版 `.zip` | 安装包未签名，可能触发 SmartScreen 提示。缺少 WebView2 时，安装程序可以下载。 |
+| macOS Apple Silicon | `aarch64.dmg` | 使用 ad-hoc 签名，尚未经过 Apple 公证。上游未发布 Intel 安装包。 |
+| Linux x86_64 | `.AppImage` | 运行 `chmod +x Multi-AI*.AppImage` 后启动。建议使用 Ubuntu 22.04、Debian 12 或更新版本。 |
 
-Open each provider pane once and sign in on the provider's real page. Credentials and cookies stay in that provider's isolated local WebView profile; Multi-AI Chat Desktop never asks for your password.
+首次使用时，逐一打开已启用的 AI 窗格，在服务商网页内登录。每家的登录资料保存在各自独立的本地 WebView 中。Meta AI 的访客、邮箱、手机号、Facebook 或 Instagram 登录需要在 Meta AI 窗格内完成。
 
-In the experimental Meta AI path, complete guest, email/mobile, or Facebook/Instagram sign-in **in the Meta pane**. A login in another browser cannot return to the isolated app profile.
+macOS 首次安装时，把 DMG 中的应用拖到「应用程序」，尝试打开一次，然后在「系统设置 → 隐私与安全性」中选择「仍要打开」并确认。受管理的 Mac 可能限制该操作。已安装旧版 `v1.0.0` 时，先移除旧应用。
 
-### macOS first launch
+Windows 便携版需从 [GitHub Releases](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/latest) 手动下载更新。上游安装版可检查更新并打开下载页。
 
-1. Remove any old `v1.0.0` copy. Open the current DMG and drag the app to **Applications**.
-2. Try to open the app once.
-3. Within about one hour, open **System Settings → Privacy & Security**, scroll to **Security**, choose **Open Anyway**, and confirm.
+## 桌面版功能
 
-The ad-hoc signature protects bundle integrity and avoids the false “app is damaged” result seen in `v1.0.0`; only Developer ID signing plus notarization could remove this exception. Managed Macs may prohibit it.
+- **多 AI 协作**。同一问题可以并行分发，也可按角色依次完成初答、审查和汇总。串行角色可使用同一家 AI，并行角色使用不同的 AI。
+- **对话与网页面板**。可切换当前阅读的 AI、查看真实网页及放大对话。切换面板时，其他已打开的 AI 网页可继续处理任务。
+- **本地对话记录**。可重新打开最多 30 份本地对话。追问只继承当前对话内的有限上下文。
+- **Markdown 与回放**。支持 Markdown 渲染和导出、可选快照、回放、检查点及适配器诊断。
+- **可选主题**。AI-Sister 四角色纪念版主题只作用于应用自身的界面。
 
-Portable Windows builds do not show in-app update controls. Update them manually from [GitHub Releases](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/latest). Installed builds can check for a newer release and open its download page, but the app does not download or install updates itself.
+需要独立工作区、完整工作流和本地对话记录时，可使用桌面版。希望在 Chrome 里复用已登录的网页标签时，可使用[浏览器扩展](https://chromewebstore.google.com/detail/multi-ai-chat/nomhpmmhkmolkmpkjfeainjoifkipdah)。
 
-## What's new in v1.9.8
+## 工作流
 
-- **Keep the ChatGPT answer** A valid captured reply no longer becomes a false send-confirmation error when the matching user-message node is missing. Historical replies and prompt echoes remain excluded.
-- **Read Claude reply bodies** Claude adapter v5 recognizes the CDS assistant reply layout and retains the older selectors. Signed-in compatibility still needs a live retest.
-- **Protect the next turn** Delayed acknowledgements and callbacks from an older turn or reloaded page no longer consume or stop the next reply.
-- **Maintain privacy and dependencies** Diagnostic API-key fields are redacted, vulnerable dependencies are refreshed, and update checks use the current repository.
-
-Install the desktop update to receive the engine and bridge repairs; refreshing adapters alone is insufficient. Windows and Apple Silicon launch/login retests remain pending.
-
-[v1.9.8 release notes](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8)
-
-## What's new in v1.9.6
-
-- **ChatGPT's Chat/Work layout.** Some ChatGPT accounts now get a newer page layout without the markers the app used to follow a conversation. The app now confirms the send from your message bubble, reads only the final answer, and waits for the answer's action row before finishing. Controls on your own message never count as a finished answer.
-- **Signed-out Grok shows Sign in.** Anonymous grok.com shows Sign in / Sign up as links and keeps its send button, so the pane used to say Ready. It now shows Sign in, both on the homepage and on Grok's sign-up paywall after a send.
-- **ChatGPT's newer composer.** ChatGPT's ProseMirror composer is recognized for input and Ready.
-- **A replaced page fails the step.** A step waiting on a provider now fails when that provider's page is replaced mid-turn, instead of silently waiting out the timeout. Detection is a new bootId. The prompt is not re-sent to the replacement page, because a re-send could double-send if the original send had landed.
-- **Composer fill is measured.** Advisory `STATUS_REPORT` fields `fill`, `fillChars`, and `fillMs` carry character counts only. Prompt text never goes into the payload or the event log.
-- **ChatGPT replies reach the app.** When ChatGPT replaces your message with a collapsed turn, the anchor that capture was pinned to leaves the page. Capture now keeps the adopted anchor, ignores a detached one, and can read a reply with no anchor once generation has been seen. A reply finished on screen no longer waits out the step timeout.
-- **Meta send and receive confirmed.** A Windows run on v1.9.3 completed two roundtable speeches through Meta AI. Stop, new-session reset, and profile persistence are still unverified.
-- **Meta login is recognized.** A visible, editable composer counts as logged in, even if a login button or inert placeholder is still on the page.
-- **Meta login stays in the pane.** Facebook and Instagram sign-in complete inside the app. A login in another browser cannot return to the isolated Meta profile.
-- **Grok Heavy resume timers.** If Grok restores its stop control and continues generating without changing the intermediate answer, stale quiet timers are cancelled and the app waits for generation to finish again.
-- **Optional Meta AI standby.** Five choices, exactly four active. The original four stay default; Settings can swap one provider. Profiles stay, and roles and targets repair.
-- **Portrait and diagnostics.** Meta AI has its own portrait. Event log and debug bundle label it Meta AI without storing prompts or replies.
-
-Read the [release notes](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.6).
-
-## Desktop or browser extension?
-
-| | **Desktop (this repository)** | [**Browser extension**](https://ted-h-com.github.io/multi-ai-chat/) |
+| 预设 | 流程 | 适合场景 |
 |---|---|---|
-| Best for | Complete guided workflows, focused live-provider view, local sessions, snapshots/replay, and local text files | Lightweight use inside Chrome with existing provider tabs |
-| Runtime | Tauri app with one isolated local profile per provider | Chrome Side Panel plus normal browser tabs |
-| Install | Windows, Apple Silicon macOS, or Linux release | [Chrome Web Store](https://chromewebstore.google.com/detail/multi-ai-chat/nomhpmmhkmolkmpkjfeainjoifkipdah), with automatic approved updates |
-| Shared core | Zero API keys, real signed-in provider pages, and multi-provider collaboration | Zero API keys, real signed-in provider pages, and multi-provider collaboration |
+| 自由模式 | 选中的 AI 并行回答 | 快速比较答案、生成图片 |
+| 四方辩论 | 正方 → 反方 → 裁判 → 综合 | 检验论点和决策 |
+| 多方咨询 | 两份独立回答 → 审查 → 最终回答 | 调研和交叉核对 |
+| 编程模式 | 规划 → 审查 → 初版 → 测试 → 修订 → 验收 → 最终版 | 软件规划和审查 |
+| 圆桌辩论 | 5 轮，每轮 4 席，共 20 次发言 | 复杂问题的多轮讨论 |
+| 头脑风暴 | 12 轮，4 个轮换席位，分 5 个阶段，共 48 次发言 | 生成、筛选和细化方案 |
 
-Choose Desktop when you want a dedicated workspace and the full local workflow toolset. Choose the extension when you prefer to remain entirely inside Chrome.
+结构化工作流在开始前检查所需角色。如果有 AI 未就绪，界面会指出对应角色，可打开窗格登录或重新分配角色。普通结构化工作流遇到持续错误会停止。头脑风暴会暂停，等你选择重试、跳过或取消。运行完整头脑风暴时，请保持四家 AI 登录并预留约 45 到 90 分钟。
 
-## What the desktop edition includes
+工作流结束后，可在底部输入框继续当前对话。使用「新对话」可开启新的上下文。
 
-- **One question, coordinated answers.** Send to selected providers in parallel or let a structured workflow pass results between assigned roles.
-- **Reliable background automation.** Provider panes keep working when not focused; rejected back-to-back sends retry once and permanent failures surface clearly.
-- **Conversation-first workspace.** The transcript can expand across the window, while provider chips keep the live page and current reading position easy to identify.
-- **Six presets, five stable modes.** Free, Debate, Consult, Coding, Roundtable, and the additional Brainstorm preset built on the frozen workflow runtime.
-- **Configurable roles.** Four-role defaults assign ChatGPT, Claude, Gemini, and Grok once each. Sequential roles may reuse a provider; roles that run in parallel must remain distinct.
-- **Optional Meta AI standby.** Settings can replace exactly one default provider. Profiles stay; roles and targets repair to the active four.
-- **Local continuity.** Start a clean conversation or reopen up to 30 locally stored transcripts. Restored follow-ups receive bounded context from that same session only.
-- **Readable, faithful output.** Safe semantic Markdown supports headings, nested lists, links, quotes, fenced code, and scrollable tables while preserving math source. Image-only ChatGPT responses can also complete.
-- **Reproducible work.** Opt-in snapshots with frozen privacy tiers, replay, checkpoints, Markdown export, provider diagnostics, and a 2,000-event deduplicated in-memory log remain available.
-- **Independent interface and response languages.** The UI supports English, Traditional Chinese, Japanese, and German. Auto response language follows an explicit request, then the current question and conversation, using UI language only as fallback.
-- **AI-Sister Commemorative Edition.** The optional four-character theme decorates only app-owned surfaces and never reskins provider pages.
-- **Agent-ready source launch.** Explicit Codex and Claude Code repository Skills can audit prerequisites and launch the local source app without building an installer.
+## 隐私与兼容性
 
-## Workflows
+- 应用无需 API Key 或独立账号。提示词直接发送给选中的 AI 网页，内容仍由服务商按其政策处理。
+- 各家的 Cookie 和浏览器资料存放在本机。快照默认关闭，在本地按所选隐私级别保存。诊断包和 Markdown 导出由用户主动触发。
+- 第三方网页不具备 Tauri 应用权限。适配器更新是经过结构验证的 JSON 数据，访问范围由应用限定。
+- 服务商的账号、订阅、用量、地区要求和安全验证仍然适用。网页改版可能影响自动输入、发送或回答检测。遇到 Grok 的安全验证时，在 Grok 窗格内手动完成。
 
-| Preset | Flow | Good for |
-|---|---|---|
-| **Free** | Selected providers answer in parallel | Fast comparison and image prompts |
-| **Debate** | Pro → Con → Judge → Synthesis | Stress-testing a decision or argument |
-| **Consult** | Two independent answers → Review → Final answer | Research and second opinions |
-| **Coding** | Specification → Reviews → v1 → Tests → v2 → Acceptance → Final | Structured software planning and review |
-| **Roundtable** | 5 rounds × 4 seats = 20 contributions | Slow, adversarial convergence on difficult questions |
-| **Brainstorm** | 12 rounds × 4 rotating seats = 48 contributions across five phases | Full-context ideation, a balanced portfolio, and concrete experiments |
+上游的 Windows x64 有打包版启动记录，macOS Apple Silicon 只有部分实机验证，Linux x86_64 有 CI 打包记录。各平台与服务商的验证范围见[兼容性矩阵](./docs/COMPATIBILITY.md)。
 
-Structured workflows preflight every required role. If a provider is unavailable, the app identifies it and lets you open/login, reassign the role, or choose another mode; it never silently substitutes a provider. Standard structured workflows stop on a persistent provider error. Brainstorm instead pauses for an explicit Retry, Skip, or Cancel choice.
+安全漏洞请按 [SECURITY.md](./SECURITY.md) 私下报告。提交公开问题时，请先从诊断资料中移除账号、Cookie、令牌和对话内容。
 
-Brainstorm is intentionally heavy: keep all four default provider sessions authenticated and allow roughly **45 to 90 minutes**. Its 48-contribution recovery path has automated coverage; v1.9.6 does not add a new real-account ChatGPT↔Grok slow-handoff check.
+## 开发与源码运行
 
-After a workflow finishes, continue from the bottom composer to keep the same app conversation. Choose **New conversation** for clean session context.
-
-## Privacy and security
-
-- No API keys, Multi-AI Chat account, telemetry, analytics, or conversation backend.
-- Prompts go directly to the provider pages you select. Provider services still receive and process them under their own policies.
-- Each provider's cookies and browser profile remain under local app data and are never copied into snapshots or diagnostics.
-- Remote provider webviews are untrusted and receive **zero Tauri permissions**. Only the bundled local control pane can call app commands.
-- Optional adapter updates are data-only JSON, schema-validated, and cannot expand the provider/login/SSO URL scopes bundled with the app.
-- Snapshots are opt-in and local, with the shipped `metadata-only`, `hashes`, `prompt-text`, and `full-local` privacy tiers. There is no automatic full-conversation upload or sharing channel.
-- Debug bundles, Markdown exports, and share/publish actions run only after an explicit user action. Adapter diagnostics exclude page text, input values, cookies, storage, URL queries, and fragments.
-
-Report vulnerabilities privately through [SECURITY.md](./SECURITY.md); never put cookies, tokens, account data, conversations, provider HTML, or local profile files in a public issue. Provider automation regressions can use the **Adapter broken** issue form after you review the in-app diagnostic preview.
-
-## Known limits and verification status
-
-- Provider sites can change without notice. A DOM or login-flow change may temporarily break automatic input, send, or completion detection until an adapter update ships.
-- Provider accounts, subscriptions, quotas, regional availability, terms, and security challenges still apply. The app neither automates nor bypasses them. Claude requires an authenticated account; Gemini may require system-browser guidance for a Google `/sorry` block; Grok challenges must be solved manually in its pane.
-- **Windows x64** has verified packaged launch evidence, but artifacts are unsigned and can trigger SmartScreen.
-- **macOS Apple Silicon** is partially verified. The DMG is ad-hoc signed and not notarized; an earlier real-device report opened the app and logged into ChatGPT, Claude, and Gemini, while Grok remained on Cloudflare. Current Grok recovery still needs a live Apple Silicon retest. There is no Intel artifact.
-- **Linux x86_64** packaging is CI-verified only; there is no current maintainer real-device launch report.
-- The v1.9.6 changes have automated coverage only and have not been retested live. No Chat/Work account was available, and no signed-in Grok page was captured live, so the next live check is a Chat/Work account sending one prompt automatically and a signed-in Grok pane staying Ready. Installed apps pick up the Grok and ChatGPT adapter updates through the adapter update (at startup and every six hours) since 2026-09-30, but the ChatGPT Chat/Work engine changes need v1.9.6. A provider engine that goes silent or wedges while its page is never replaced still waits out the 10-minute inactivity window and the 60-minute absolute cap. Meta stays on `inputStrategy: "default"`. Meta stop, new-session reset, and profile persistence remain unverified, and Grok Heavy was not exercised. Prior Windows packaged-launch evidence, the earlier Apple Silicon ChatGPT/Claude/Gemini login report (Grok remained on Cloudflare), and Linux CI-only packaging remain the current record. There is no new Windows, macOS, or Linux launch check for v1.9.6.
-- Meta AI guest, email/mobile, or Facebook/Instagram sign-in must finish in the Meta pane. A login in another browser cannot return to the app.
-- Snapshots/replay/checkpoints are compatibility-maintained in their shipped form. Beyond the experimental Meta AI standby, there is no marketplace, graph editor, further provider expansion, new persistence schema, embedded terminal agent, telemetry roadmap, Developer ID/notarization program, or self-updater planned for this feature-frozen edition.
-
-See the evidence-based [compatibility matrix](./docs/COMPATIBILITY.md). CI and automated tests are never presented as proof that a live provider account or real desktop device was exercised.
-
-## Launch from source with Codex or Claude Code
-
-Opening or cloning this repository never executes it. Source launch does execute the trusted checkout, JavaScript dependency lifecycle scripts, and Rust build scripts/procedural macros, so review the repository first.
-
-The repo includes two explicit local Skills:
-
-- Codex: [`.agents/skills/launch-multi-ai-chat/SKILL.md`](./.agents/skills/launch-multi-ai-chat/SKILL.md): invoke `$launch-multi-ai-chat` in a local Codex app, CLI, or IDE task.
-- Claude Code: [`.claude/skills/launch-multi-ai-chat/SKILL.md`](./.claude/skills/launch-multi-ai-chat/SKILL.md): invoke `/launch-multi-ai-chat` in a local graphical Claude Code session.
-
-The Skills may install only locked project dependencies, build generated code, and start `tauri dev`. They never install/remove host toolchains or global packages, change `PATH` or security settings, build a release installer, read provider credentials, upload receipts, or roll back host changes. Remote/cloud agents cannot display the GUI on your computer. There is intentionally no Docker lane.
-
-Common prerequisites are **Node.js ^22.13.0 || >=24.0.0**, pnpm/Corepack, stable Rust, and the [Tauri 2 platform prerequisites](https://v2.tauri.app/start/prerequisites/). The first Rust build can take several minutes. The versioned contract is in [`agent-release.json`](./agent-release.json) and [`docs/AGENT-READY-SOURCE-RELEASE.md`](./docs/AGENT-READY-SOURCE-RELEASE.md).
-
-## Development
-
-The control pane architecture is divided into three primary modules. See the [API Reference](./docs/API_REFERENCE.md) for detailed specifications, parameter types, and developer usage examples. Examples in the API reference assume a module running directly under `src/`.
-
-### 1. Host API (`src/host`)
-The `host` module provides a secure, typed proxy bridging the React frontend to the Tauri backend. It is the **only** module authorized to call `invoke` and `listen`.
-- Controls webview lifecycles (create, destroy, show, hide, dock).
-- Dispatches raw commands directly to providers (e.g., `host.provider.send`, `host.provider.fill`, `host.provider.newSession`).
-- Reads configuration from the local `settings.json` via Tauri.
-
-### 2. Automation Bridge (`src/bridge`)
-The `bridge` module manages the internal message bus and asynchronous communication with isolated provider webviews.
-- Ingests native `document.title` events (lightweight STATUS_REPORT hints).
-- Executes polling mechanisms (`startBridgePull`) to retrieve authoritative payloads via callbacks (`RESPONSE_CHUNK` and `RESPONSE_DONE`).
-- Distributes internal React state updates securely, stripping any embedded policies to protect downstream prompts.
-
-### 3. Workflow Engine (`src/workflow`)
-The `workflow` module orchestrates all multi-provider interactions through `runWorkflow` and its underlying graph-based executor.
-- Enforces strict sequential or parallel dependency chains (Free, Debate, Consult, Coding, Roundtable, Brainstorm).
-- Injects standard human-confirm checkpoints (`FILL_DRAFT`) between automated turns.
-- Generates and writes `ExecutionSnapshot` records to disk for the Replay timeline and diagnostics bundle.
+需要 Node.js `^22.13.0 || >=24.0.0`、pnpm、稳定版 Rust 和 [Tauri 2 平台依赖](https://v2.tauri.app/start/prerequisites/)。首次编译 Rust 可能需要几分钟。
 
 ```sh
-corepack enable # only if pnpm is unavailable
+corepack enable # 系统没有 pnpm 时使用
 pnpm install --frozen-lockfile
-pnpm verify
 pnpm tauri dev
 ```
 
-Useful lifecycle checks:
+运行 `pnpm verify` 可执行仓库检查，`pnpm tauri build` 可生成当前平台的安装包。也可在本地 Codex 中用 `$launch-multi-ai-chat`，或在 Claude Code 中用 `/launch-multi-ai-chat` 启动源码版。步骤见[源码启动说明](./docs/AGENT-READY-SOURCE-RELEASE.md)。
 
-```sh
-node scripts/agent/doctor.mjs --json
-node scripts/agent/launch.mjs --dry-run --json
-node scripts/agent/launch.mjs --wait --timeout-ms 600000 --json
-node scripts/agent/status.mjs --json --lines 80
-node scripts/agent/stop.mjs --json
-```
+控制面板主要包含三部分：
 
-Only the current run's identity-verified `[MAC_AGENT] READY control-pane` marker means the source app is ready. Runtime state and before/after audit receipts stay in ignored `.agent-runtime/` and are not uploaded automatically. `pnpm tauri build` creates packages for the current platform.
+| 模块 | 职责 |
+|---|---|
+| `src/host` | 为 React 提供类型化的 Tauri 调用，管理 WebView 和本地设置。 |
+| `src/bridge` | 接收网页状态，轮询回答片段与完成事件，并更新界面。 |
+| `src/workflow` | 编排串行及并行角色，管理人工确认、执行快照与回放。 |
 
-Read the [specification](./docs/SPEC.md), [architecture](./docs/ARCHITECTURE.md), [release guide](./docs/RELEASE.md), [source-launch contract](./docs/AGENT-READY-SOURCE-RELEASE.md), and [contributing guide](./CONTRIBUTING.md) before changing behavior. Adapter changes must preserve schema and URL boundaries.
+[项目规格](./docs/SPEC.md) · [架构](./docs/ARCHITECTURE.md) · [API 参考](./docs/API_REFERENCE.md) · [发布指南](./docs/RELEASE.md) · [贡献指南](./CONTRIBUTING.md)
 
-## Project and credits
+## 上游版本记录
 
-Multi-AI Chat Desktop is MIT-licensed software created by **Ted Huang / TED-H** ([TED@TED-H.com](mailto:TED@TED-H.com), [ted-h.com](https://ted-h.com)) and sponsored by [AI-Sister.com](https://ai-sister.com). The commemorative artwork is included with project-specific permission and is not independently offered under the MIT software license; see its [artwork notice](./src/assets/themes/ai-sister/NOTICE.md).
+- **v1.9.8** 保留已捕获的 ChatGPT 有效回答，更新 Claude 回答正文识别，隔离上一轮遗留回调，以及更新诊断脱敏和依赖。[发布说明](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8)
+- **v1.9.6** 适配 ChatGPT 的 Chat/Work 布局和新版输入框，改进 Grok 登录检测及 Heavy 继续生成时的等待逻辑，并加入 Meta AI 备用选项。[发布说明](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.6)
 
-Contributor thanks:
+## 项目与致谢
 
-- [Rumi-3653](https://github.com/Rumi-3653) contributed the ChatGPT v7 logged-out detector repair in [#78](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/78).
-- [George Ku (`@ufgeorge`)](https://github.com/ufgeorge) reported the provider-limit Brainstorm interruption in [#80](https://github.com/TED-H-com/multi-ai-chat-desktop/issues/80), leading to the v1.8.6 recovery flow.
-- [Dave Tseng (`@DaveTseng2019`)](https://github.com/DaveTseng2019) contributed the `v1.3.1` overlay reliability fix; detailed reproductions and proposals in [#10](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/10), [#11](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/11), and [#12](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/12); serializer regression tests in [#14](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/14); Grok challenge and expanded-focus work in [#39](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/39) and [#40](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/40); and the full-width transcript with scroll-linked provider focus in [#51](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/51).
-- [CE Lin (`@ChingEnLin`)](https://github.com/ChingEnLin) provided the provider-status report in [#41](https://github.com/TED-H-com/multi-ai-chat-desktop/issues/41) and contributed ChatGPT, Gemini, and Grok adapter repairs in [#42](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/42).
-- Windows and macOS users shared reproducible reports and sanitized debug logs that improved first-launch packaging, provider automation, session continuity, and release verification.
+本仓库是 [TED-H-com/multi-ai-chat-desktop](https://github.com/TED-H-com/multi-ai-chat-desktop) 的分支。原项目由 **Ted Huang / TED-H** 创建，由 [AI-Sister.com](https://ai-sister.com) 赞助。软件采用 MIT 许可证。纪念版插图按项目专用授权使用，详见[插图授权说明](./src/assets/themes/ai-sister/NOTICE.md)。
 
-Issues and pull requests are welcome within the frozen maintenance scope. Please use [GitHub Issues](https://github.com/TED-H-com/multi-ai-chat-desktop/issues) for reproducible non-security bugs and maintenance questions.
+感谢 Rumi-3653、George Ku、Dave Tseng、CE Lin 以及提供问题复现和诊断信息的 Windows、macOS 用户。具体贡献见[英文版致谢](./README.en.md#project-and-credits)。

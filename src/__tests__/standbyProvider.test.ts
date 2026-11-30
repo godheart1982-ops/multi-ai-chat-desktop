@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FREE_TARGET_PROVIDERS, DEFAULT_STANDBY_PROVIDER } from '../../shared/constants';
+import { ALL_AI_PROVIDERS, DEFAULT_FREE_TARGET_PROVIDERS } from '../../shared/constants';
 import {
   DEFAULT_MODE_ROLE_ASSIGNMENTS,
   replaceModeRoleProvider,
@@ -10,23 +10,22 @@ import {
   normalizeSettings,
 } from '../ui/settingsModel';
 
-describe('optional standby provider', () => {
+describe('active AI providers', () => {
   it('uses Kimi in the Claude seat and keeps the four-provider invariant', () => {
     const settings = normalizeSettings({ useKimi: true, openProviders: ['kimi', 'claude', 'meta'], presentation: { claude: 'center' } });
-    expect(activeProvidersForStandby(settings.standbyProvider, settings.useKimi)).toEqual(['chatgpt', 'kimi', 'gemini', 'grok']);
+    expect(settings.activeProviders).toEqual(['chatgpt', 'kimi', 'gemini', 'grok']);
     expect(settings.openProviders).toEqual(['kimi']);
     expect(settings.presentation.claude).toBe('chip');
     expect(settings.presentation.kimi).toBe('side');
     expect(settings.modeRoles.consult.reviewer).toBe('kimi');
     expect(activeProvidersForStandby('grok', true)).toEqual(['chatgpt', 'kimi', 'gemini', 'meta']);
-    expect(normalizeSettings({ useKimi: true, standbyProvider: 'claude' }).standbyProvider).toBe('meta');
+    expect(normalizeSettings({ useKimi: true, standbyProvider: 'claude' }).activeProviders).toEqual(settings.activeProviders);
   });
 
   it('keeps the original four providers active and Meta AI on standby by default', () => {
     const settings = defaultSettings();
 
-    expect(settings.standbyProvider).toBe(DEFAULT_STANDBY_PROVIDER);
-    expect(activeProvidersForStandby(settings.standbyProvider)).toEqual(DEFAULT_FREE_TARGET_PROVIDERS);
+    expect(settings.activeProviders).toEqual(DEFAULT_FREE_TARGET_PROVIDERS);
     expect(settings.presentation.meta).toBe('chip');
   });
 
@@ -36,7 +35,7 @@ describe('optional standby provider', () => {
       openProviders: ['chatgpt', 'meta'],
     });
 
-    expect(settings.standbyProvider).toBe('meta');
+    expect(settings.activeProviders).toEqual(DEFAULT_FREE_TARGET_PROVIDERS);
     expect(settings.openProviders).toEqual(['chatgpt']);
   });
 
@@ -48,7 +47,7 @@ describe('optional standby provider', () => {
       openProviders: ['grok', 'meta'],
     });
 
-    expect(activeProvidersForStandby(settings.standbyProvider)).toEqual([
+    expect(settings.activeProviders).toEqual([
       'chatgpt',
       'claude',
       'gemini',
@@ -60,6 +59,26 @@ describe('optional standby provider', () => {
     expect(JSON.stringify(settings.modeRoles)).not.toContain('grok');
     for (const roles of Object.values(settings.modeRoles)) {
       expect(new Set(Object.values(roles))).toEqual(new Set(['chatgpt', 'claude', 'gemini', 'meta']));
+    }
+  });
+
+  it('supports every four-provider selection, even when Claude, Kimi and Meta AI are all selected', () => {
+    for (const [first, removed] of ALL_AI_PROVIDERS.entries()) {
+      for (const other of ALL_AI_PROVIDERS.slice(first + 1)) {
+        const activeProviders = ALL_AI_PROVIDERS.filter((provider) => provider !== removed && provider !== other);
+        const settings = normalizeSettings({ activeProviders, openProviders: ALL_AI_PROVIDERS });
+        expect(settings.activeProviders).toEqual(activeProviders);
+        expect(settings.openProviders).toEqual(activeProviders);
+        for (const roles of Object.values(settings.modeRoles)) {
+          expect(new Set(Object.values(roles))).toEqual(new Set(activeProviders));
+        }
+      }
+    }
+  });
+
+  it('recovers from incomplete, duplicated or unknown provider selections', () => {
+    for (const activeProviders of [['kimi', 'meta'], ['kimi', 'grok', 'kimi', 'meta'], ['kimi', 'meta', 'grok', 'unknown']]) {
+      expect(normalizeSettings({ activeProviders }).activeProviders).toEqual(DEFAULT_FREE_TARGET_PROVIDERS);
     }
   });
 

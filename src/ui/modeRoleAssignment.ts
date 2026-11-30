@@ -134,9 +134,7 @@ export function assignModeRole(
 }
 
 /**
- * Swap a provider out of every persisted collaboration seat. This is used
- * when the four-active-provider lineup changes: the previous standby takes
- * the exact seats that belonged to the newly selected standby provider.
+ * Give the newly enabled provider the roles of the provider it replaces.
  */
 export function replaceModeRoleProvider(
   assignments: ModeRoleAssignments,
@@ -155,7 +153,7 @@ export function replaceModeRoleProvider(
   return next as unknown as ModeRoleAssignments;
 }
 
-/** Repair corrupted or pre-feature settings without ever assigning standby. */
+/** Keep every collaboration role assigned to an enabled provider. */
 export function keepModeRolesWithinProviders(
   assignments: ModeRoleAssignments,
   providers: readonly AIProvider[],

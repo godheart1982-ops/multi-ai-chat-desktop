@@ -23,6 +23,7 @@ afterEach(() => {
 interface ControlProps {
   children?: ReactNode;
   value?: string;
+  disabled?: boolean;
   onChange?: (event: { target: { value: string } }) => void;
   onClick?: () => void;
 }
@@ -68,14 +69,39 @@ function harness(initial: AppSettings) {
   return { render, onSaved, onClose };
 }
 
-describe('SettingsModal standby save ordering', () => {
-  it('coalesces Save clicks and keeps the modal open while a standby save is in flight', async () => {
+describe('SettingsModal provider selection save ordering', () => {
+  it('saves only after four providers are selected', async () => {
+    vi.stubGlobal('window', { setTimeout: vi.fn(), clearTimeout: vi.fn() });
+    const write = vi.spyOn(host.settings, 'set').mockResolvedValue(undefined);
+    const ui = harness(defaultSettings());
+    const checkbox = (provider: AIProvider) =>
+      control(ui.render(), (element) => element.type === 'input' && element.props.value === provider)!.props;
+    const save = () => control(ui.render(), (element) => element.type === 'button' && element.props.children === t('settings.save', 'en'))!.props;
+    expect(checkbox('kimi').disabled).toBe(true);
+    checkbox('grok').onChange!({ target: { value: 'grok' } });
+    checkbox('gemini').onChange!({ target: { value: 'gemini' } });
+    expect(save().disabled).toBe(true);
+    checkbox('kimi').onChange!({ target: { value: 'kimi' } });
+    checkbox('meta').onChange!({ target: { value: 'meta' } });
+    expect(save().disabled).toBe(false);
+    save().onClick!();
+    await vi.waitFor(() => expect(write).toHaveBeenCalledWith(expect.objectContaining({
+      activeProviders: ['chatgpt', 'claude', 'kimi', 'meta'],
+      modeRoles: expect.objectContaining({
+        debate: expect.objectContaining({ judge: 'meta', summary: 'kimi' }),
+      }),
+    })));
+  });
+
+  it('coalesces Save clicks and keeps the modal open while a lineup save is in flight', async () => {
     vi.stubGlobal('window', { setTimeout: vi.fn(), clearTimeout: vi.fn() });
     let finishSwap!: () => void;
     const write = vi.spyOn(host.settings, 'set').mockReturnValue(new Promise<void>((resolve) => { finishSwap = resolve; }));
     const ui = harness(defaultSettings());
-    control(ui.render(), (element) => element.type === 'select' && element.props.value === 'meta')!
-      .props.onChange!({ target: { value: 'grok' } });
+    for (const provider of ['grok', 'meta']) {
+      control(ui.render(), (element) => element.type === 'input' && element.props.value === provider)!
+        .props.onChange!({ target: { value: provider } });
+    }
     const tree = ui.render();
     const save = control(tree, (element) => element.type === 'button' && element.props.children === t('settings.save', 'en'))!
       .props.onClick!;
@@ -100,8 +126,10 @@ describe('SettingsModal standby save ordering', () => {
     const write = vi.spyOn(host.settings, 'set').mockResolvedValue(undefined).mockReturnValueOnce(swap);
     const ui = harness(defaultSettings());
 
-    control(ui.render(), (element) => element.type === 'select' && element.props.value === 'meta')!
-      .props.onChange!({ target: { value: 'grok' } });
+    for (const provider of ['grok', 'meta']) {
+      control(ui.render(), (element) => element.type === 'input' && element.props.value === provider)!
+        .props.onChange!({ target: { value: provider } });
+    }
     const tree = ui.render();
     control(tree, (element) => element.type === 'button' && element.props.children === t('settings.save', 'en'))!
       .props.onClick!();
@@ -112,7 +140,9 @@ describe('SettingsModal standby save ordering', () => {
     finishSwap();
     await vi.waitFor(() => expect(ui.onSaved).toHaveBeenCalledTimes(2));
     const persisted = write.mock.calls.map(([settings]) => settings as AppSettings);
-    expect(persisted.map((settings) => settings.standbyProvider)).toEqual(['grok', 'grok']);
+    expect(persisted.map((settings) => settings.activeProviders)).toEqual([
+      ['chatgpt', 'claude', 'gemini', 'meta'], ['chatgpt', 'claude', 'gemini', 'meta'],
+    ]);
     expect(persisted.map((settings) => settings.presentation.meta)).toEqual(['side', 'side']);
     expect(persisted[1].presentation.grok).toBe('chip');
     expect(persisted[1].language).toBe('ja');
@@ -126,8 +156,10 @@ describe('SettingsModal standby save ordering', () => {
     const swap = new Promise<void>((resolve) => { finishSwap = resolve; });
     const write = vi.spyOn(host.settings, 'set').mockReturnValueOnce(font).mockReturnValueOnce(swap);
     const ui = harness(defaultSettings());
-    control(ui.render(), (element) => element.type === 'select' && element.props.value === 'meta')!
-      .props.onChange!({ target: { value: 'grok' } });
+    for (const provider of ['grok', 'meta']) {
+      control(ui.render(), (element) => element.type === 'input' && element.props.value === provider)!
+        .props.onChange!({ target: { value: provider } });
+    }
     control(ui.render(), (element) => element.type === 'input' && element.props.value === '16')!
       .props.onChange!({ target: { value: '18' } });
     const tree = ui.render();

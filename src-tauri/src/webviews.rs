@@ -98,7 +98,11 @@ fn grok_app_title_ready(provider: &str, title: &str) -> bool {
         return false;
     }
     let normalized = title.trim().to_lowercase();
-    normalized == "grok" || normalized.starts_with("grok - ") || normalized.starts_with("grok — ")
+    normalized == "grok"
+        || [" - ", " — "].iter().any(|separator| {
+            normalized.starts_with(&format!("grok{separator}"))
+                || normalized.ends_with(&format!("{separator}grok"))
+        })
 }
 
 fn grok_bridge_install_ready(provider: &str, title: &str, url: &tauri::Url) -> bool {
@@ -991,6 +995,69 @@ fn drive_grok_bridge_on_webview(
     });
 }
 
+fn handle_grok_document_title(
+    webview: &tauri::Webview,
+    app: &AppHandle,
+    provider: &str,
+    title: &str,
+    script: &str,
+    document_epoch: u64,
+) {
+    if !grok_bridge_result_is_current(provider, document_epoch) {
+        return;
+    }
+    let Ok(url) = webview.url() else {
+        return;
+    };
+    match grok_document_title_signal(provider, title, &url) {
+        GrokDocumentTitleSignal::Ignore => {}
+        GrokDocumentTitleSignal::Challenge => {
+            set_grok_app_title_signal(provider, document_epoch, false);
+            set_provider_challenge_blocked(app, provider);
+        }
+        GrokDocumentTitleSignal::App => {
+            set_grok_app_title_signal(provider, document_epoch, true);
+            if grok_bridge_drive_allowed(&current_state(provider)) {
+                drive_grok_bridge_on_webview(webview, app, provider, script, document_epoch);
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+fn recheck_grok_native_title(
+    webview: &tauri::Webview,
+    app: &AppHandle,
+    provider: &str,
+    document_epoch: u64,
+) {
+    let target = webview.clone();
+    let app = app.clone();
+    let provider = provider.to_string();
+    let _ = webview.with_webview(move |platform| {
+        if !grok_bridge_result_is_current(&provider, document_epoch)
+            || grok_app_title_signal_is_current(&provider, document_epoch)
+        {
+            return;
+        }
+        // WebView2 can retain the same title across navigation and skip the change event.
+        // Read its native title without evaluating JavaScript in an unconfirmed document.
+        let title = unsafe {
+            let Ok(core) = platform.controller().CoreWebView2() else {
+                return;
+            };
+            let mut title = Default::default();
+            if core.DocumentTitle(&mut title).is_err() {
+                return;
+            }
+            webview2_com::take_pwstr(title)
+        };
+        if let Ok(script) = cached_grok_bridge_script() {
+            handle_grok_document_title(&target, &app, &provider, &title, script, document_epoch);
+        }
+    });
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NewWindowAction {
     /// OAuth / allowlisted window.open hosted in a decorated Tauri window.
@@ -1140,88 +1207,56 @@ pub async fn provider_open(
         .background_throttling(BackgroundThrottlingPolicy::Disabled)
         .additional_browser_args(PROVIDER_BROWSER_ARGS)
         .on_document_title_changed(move |webview, title| {
-            let document_epoch = current_grok_document_epoch(&title_provider);
             handle_provider_document_title(&title_app, &title_provider, &title);
-            let Some(title_signal) = webview
-                .url()
-                .ok()
-                .map(|url| grok_document_title_signal(&title_provider, &title, &url))
-            else {
-                return;
-            };
-            match title_signal {
-                GrokDocumentTitleSignal::Ignore => return,
-                GrokDocumentTitleSignal::Challenge => {
-                    set_grok_app_title_signal(&title_provider, document_epoch, false);
-                    // The title alone proves a challenge document is active. Mark it blocked from
-                    // host state only — evaluating the probe script into the challenge document is
-                    // itself the tampering Turnstile rejects, and each rejection reissues the
-                    // challenge with a fresh Ray ID (an unrecoverable loop).
-                    set_provider_challenge_blocked(&title_app, &title_provider);
-                    return;
-                }
-                GrokDocumentTitleSignal::App => {
-                    // Persist the positive host-side title signal for this document epoch. Only
-                    // then may page-load or watchdog retries evaluate the delayed bridge driver.
-                    set_grok_app_title_signal(&title_provider, document_epoch, true);
-                }
-            }
-            if !grok_bridge_drive_allowed(&current_state(&title_provider)) {
-                return;
-            }
             let Some(script) = title_delayed_grok_script.as_deref() else {
                 return;
             };
-
-            // Use this event's WebView directly: title events may arrive before the child is
-            // discoverable through AppHandle's webview registry. The driver probes and installs
-            // atomically in one JavaScript task.
-            drive_grok_bridge_on_webview(
+            handle_grok_document_title(
                 &webview,
                 &title_app,
                 &title_provider,
+                &title,
                 script,
-                document_epoch,
+                current_grok_document_epoch(&title_provider),
             );
         })
-        .on_page_load(move |webview, payload| {
-            match payload.event() {
-                PageLoadEvent::Started => {
-                    if load_provider == "grok" {
-                        confirm_grok_page_load(&load_provider);
-                    }
-                    reset_bridge_state(&load_app, &load_provider);
+        .on_page_load(move |webview, payload| match payload.event() {
+            PageLoadEvent::Started => {
+                if load_provider == "grok" {
+                    confirm_grok_page_load(&load_provider);
                 }
-                PageLoadEvent::Finished => {
-                    if load_provider != "grok" {
-                        return;
-                    }
-                    let Some(script) = load_delayed_grok_script.as_deref() else {
-                        return;
-                    };
-                    let state = current_state(&load_provider);
-                    let document_epoch = current_grok_document_epoch(&load_provider);
-                    // While blocked, challenge auto-retries also fire Finished on the grok.com
-                    // URL; probing those documents would re-trip Turnstile. The app-title event
-                    // is the recovery signal instead. A provider URL alone is insufficient:
-                    // page-load may fire before any positive host-side app-title observation.
-                    if !adapters::url_matches_provider_app(&load_provider, payload.url())
-                        .unwrap_or(false)
-                        || !should_drive_grok_bridge_from_background(
-                            &state,
-                            grok_app_title_signal_is_current(&load_provider, document_epoch),
-                        )
-                    {
-                        return;
-                    }
-                    drive_grok_bridge_on_webview(
-                        &webview,
-                        &load_app,
-                        &load_provider,
-                        script,
-                        document_epoch,
-                    );
+                reset_bridge_state(&load_app, &load_provider);
+            }
+            PageLoadEvent::Finished => {
+                if load_provider != "grok" {
+                    return;
                 }
+                let Some(script) = load_delayed_grok_script.as_deref() else {
+                    return;
+                };
+                let state = current_state(&load_provider);
+                let document_epoch = current_grok_document_epoch(&load_provider);
+                if !adapters::url_matches_provider_app(&load_provider, payload.url())
+                    .unwrap_or(false)
+                {
+                    return;
+                }
+                let app_title_is_current =
+                    grok_app_title_signal_is_current(&load_provider, document_epoch);
+                #[cfg(windows)]
+                if !app_title_is_current && grok_bridge_drive_allowed(&state) {
+                    recheck_grok_native_title(&webview, &load_app, &load_provider, document_epoch);
+                }
+                if !should_drive_grok_bridge_from_background(&state, app_title_is_current) {
+                    return;
+                }
+                drive_grok_bridge_on_webview(
+                    &webview,
+                    &load_app,
+                    &load_provider,
+                    script,
+                    document_epoch,
+                );
             }
         })
         .on_navigation(move |url| {
@@ -1383,7 +1418,7 @@ fn close_provider(app: &AppHandle, provider: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn close_standby_provider(app: &AppHandle, provider: &str) -> Result<(), String> {
+pub(crate) fn close_inactive_provider(app: &AppHandle, provider: &str) -> Result<(), String> {
     let has_webview = app.get_webview(&provider_label(provider)).is_some();
     if !has_webview && current_state(provider).webview == "none" {
         return Ok(());
@@ -1921,7 +1956,9 @@ fn delayed_grok_bridge_script(provider: &str) -> Result<String, String> {
     if (document.readyState === 'loading') return { outcome: 'waiting' };
 
     var title = normalize(document.title);
-    if (!(title === 'grok' || title.indexOf('grok - ') === 0 || title.indexOf('grok — ') === 0)) {
+    if (!(title === 'grok' || [' - ', ' — '].some(function (separator) {
+      return title.startsWith('grok' + separator) || title.endsWith(separator + 'grok');
+    }))) {
       return { outcome: 'ineligible' };
     }
 
@@ -2295,6 +2332,8 @@ fn run_staleness_check(app: &AppHandle) {
     let mut to_check = Vec::new();
     let mut to_mark_unknown = Vec::new();
     let mut grok_to_drive = Vec::new();
+    #[cfg(windows)]
+    let mut grok_titles_to_recheck = Vec::new();
     let mut state_updates = Vec::new();
     if let Ok(mut guard) = runtime().lock() {
         let providers = guard.states.values().cloned().collect::<Vec<_>>();
@@ -2308,6 +2347,14 @@ fn run_staleness_check(app: &AppHandle) {
                 guard.grok_app_title_epoch.get(&state.provider).copied() == Some(document_epoch);
             if should_drive_grok_bridge_from_background(&state, app_title_signal_is_current) {
                 grok_to_drive.push((state.provider.clone(), document_epoch));
+            }
+            #[cfg(windows)]
+            if should_drive_grok_bridge(&state)
+                && !app_title_signal_is_current
+                && document_epoch != 0
+                && !guard.grok_pending_navigation.contains_key(&state.provider)
+            {
+                grok_titles_to_recheck.push((state.provider.clone(), document_epoch));
             }
             if let Some(reason) = grok_stale_reason(&state, now, app_title_signal_is_current) {
                 let mut next_state = state.clone();
@@ -2340,6 +2387,12 @@ fn run_staleness_check(app: &AppHandle) {
     for state in state_updates {
         let _ = app.emit_to("main", "connections://update", &state);
     }
+    #[cfg(windows)]
+    for (provider, document_epoch) in grok_titles_to_recheck {
+        if let Some(webview) = app.get_webview(&provider_label(&provider)) {
+            recheck_grok_native_title(&webview, app, &provider, document_epoch);
+        }
+    }
     if let Ok(script) = cached_grok_bridge_script() {
         for (provider, document_epoch) in grok_to_drive {
             if let Some(webview) = app.get_webview(&provider_label(&provider)) {
@@ -2356,9 +2409,20 @@ fn run_staleness_check(app: &AppHandle) {
         let _ = eval_provider(app, &provider, &js);
     }
     for provider in to_mark_unknown {
-        let mut state = current_state(&provider);
-        state.dom = "unknown".into();
-        set_state(app, state);
+        let next_state = runtime().lock().ok().and_then(|mut guard| {
+            let state = guard.states.get_mut(&provider)?;
+            if state.dom == "unknown"
+                || staleness_action(state.last_status_at, now, state.webview == "loaded")
+                    != StalenessAction::MarkUnknown
+            {
+                return None;
+            }
+            state.dom = "unknown".into();
+            Some(state.clone())
+        });
+        if let Some(state) = next_state {
+            let _ = app.emit_to("main", "connections://update", &state);
+        }
     }
 }
 
@@ -2456,6 +2520,9 @@ mod tests {
     fn grok_bridge_waits_for_the_real_app_and_an_atomic_negative_challenge_check() {
         assert!(grok_app_title_ready("grok", "Grok"));
         assert!(grok_app_title_ready("grok", "Grok — Home"));
+        assert!(grok_app_title_ready("grok", "Conversation title - Grok"));
+        assert!(grok_app_title_ready("grok", "Conversation title — Grok"));
+        assert!(!grok_app_title_ready("grok", "Grok discussion"));
         assert!(!grok_app_title_ready("grok", "grok.com 正在執行安全驗證"));
         assert!(!grok_app_title_ready("grok", "Just a moment..."));
         assert!(!grok_app_title_ready("chatgpt", "Grok"));

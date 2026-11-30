@@ -1,14 +1,14 @@
 # Multi-AI Chat Desktop
 
-[English](./README.md) · **繁體中文** · [日本語](./README.ja.md) · [Deutsch](./README.de.md)
+[简体中文](./README.md) · **繁體中文** · [English](./README.en.md) · [日本語](./README.ja.md) · [Deutsch](./README.de.md)
 
-只問一次，讓四個已登入的 AI 網頁 session 互相回答、審查、質疑，再一起收斂結果。**ChatGPT、Claude、Gemini、Grok 仍是預設陣容；Meta AI 是 Settings 裡實驗性的第五家備用選項。** Multi-AI Chat Desktop 是以 Tauri 2 打造的多 AI workflow 中樞，不只是把四個聊天視窗並排。
+只問一次，讓四個已登入的 AI 網頁工作階段互相回答、審查與質疑，再一起收斂結果。**可在設定中從 ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi 任選四家。** Multi-AI Chat Desktop 是以 Tauri 2 打造的多 AI 工作流程工具。
 
 [**前往官方網站 →**](https://ted-h-com.github.io/multi-ai-chat-desktop/?lang=zh-TW) · [下載 v1.9.8](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8) · [所有版本](https://github.com/TED-H-com/multi-ai-chat-desktop/releases) · MIT · 不需 API Key · 無分析追蹤
 
 > 本 app 會自動操作你原本就在使用的 provider 網頁。第三方介面改版可能暫時使 adapter 失效，自動化使用也可能受各服務條款約束。請只使用你有權使用的帳號與內容；本 app 不會繞過登入、訂閱、年齡、用量或安全驗證。
 
-> **專案狀態：** 六個預設、底層五種 workflow mode、snapshot／replay，以及可選的 AI-Sister 四角色紀念版仍維持 feature-frozen。本次桌面更新包含 ChatGPT、Claude 相容性修補、回覆傳遞修正與安全維護。
+> 本分支新增 Kimi 網頁端、六選四、簡體中文，以及 Kimi、Grok 和 ChatGPT 相容性修正。詳見[本分支近期更新](./README.md#近期更新)。下方的 v1.9.8 安裝檔來自上游。
 
 ## 先安裝
 
@@ -80,11 +80,11 @@ Windows portable 版不顯示 app 內更新控制，請自行到 [GitHub Release
 - **以對話為主的工作區。** Transcript 可放大到整個視窗，provider chip 讓真實頁面與目前閱讀位置都容易辨識。
 - **六個預設、五種穩定模式。** 自由分送、四方辯證、多方諮詢、Coding、道理辯證，以及建立在凍結 runtime 上的額外腦力激盪預設。
 - **可自訂角色。** 四角色預設會讓 ChatGPT、Claude、Gemini、Grok 各擔任一次；依序執行的角色可重複使用同一家，同時執行的角色必須分開。
-- **可選的 Meta AI 備用。** Settings 可替換恰好一家預設 provider。Profile 會保留；角色與 targets 會修到目前啟用的四家。
+- **可自選啟用的 AI。** 從六家任選四家，切換會保留本機登入資料，並更新受影響的角色與目標。
 - **本機 session 延續。** 可開始乾淨對話，或打開最多 30 份只存在本機的 transcript。恢復後的追問只會取得同一 session 的有限上下文。
 - **可讀且忠實的輸出。** 安全的 semantic Markdown 支援標題、巢狀清單、連結、引用、fenced code 與可橫向捲動表格，並保留數學式原始內容；ChatGPT 只產生圖片時也能正常完成。
 - **可重現工作。** 可選的 snapshot 與固定隱私分級、replay、checkpoint、Markdown 匯出、provider 診斷，以及 2,000 筆去重的記憶體 log 都會保留。
-- **介面與回覆語言分離。** UI 支援 English、繁體中文、日本語、Deutsch。自動回覆語言會優先採用明確指示，其次是本題與對話語言，最後才用 UI 語言備援。
+- **介面與回覆語言分離。** 介面支援簡體中文、繁體中文、English、日本語、Deutsch。自動回覆語言會優先採用明確指示，其次是本題與對話語言，最後才用 UI 語言備援。
 - **AI-Sister 四角色紀念版。** 可選 Theme 只裝飾 app 自己的介面，絕不重新 styling 第三方 provider 頁面。
 - **Agent-ready 原始碼啟動。** 明確呼叫的 Codex 與 Claude Code repo Skills 可以檢查環境並開啟本機 source app，不需先 build 安裝檔。
 
@@ -101,7 +101,7 @@ Windows portable 版不顯示 app 內更新控制，請自行到 [GitHub Release
 
 結構化 workflow 會先檢查所有必要角色。如果 provider 不可用，app 會指出是哪一家，讓你開啟／登入、重新指派角色或改選其他模式，不會偷偷替換 provider。一般結構化 workflow 遇到持續錯誤會停止；腦力激盪則暫停，等待你明確選擇重試、略過或取消。
 
-腦力激盪刻意設計成最重的預設：請讓四個預設 provider session 都保持登入，並預留約 **45 到 90 分鐘**。48 次發言的恢復路徑已有自動測試；v1.9.6 沒有新增真實帳號的 ChatGPT↔Grok 慢速接力檢查。
+腦力激盪刻意設計成最重的預設：請讓四個已啟用的 AI 網頁工作階段 都保持登入，並預留約 **45 到 90 分鐘**。48 次發言的恢復路徑已有自動測試；v1.9.6 沒有新增真實帳號的 ChatGPT↔Grok 慢速接力檢查。
 
 Workflow 完成後，可從底部 composer 繼續同一個 app conversation；要乾淨的 session context 時請選「**新增對話**」。
 
@@ -126,7 +126,7 @@ Workflow 完成後，可從底部 composer 繼續同一個 app conversation；�
 - **Linux x86_64** 目前只有 CI packaging 驗證，沒有 maintainer 的新實機啟動報告。
 - v1.9.6 的變更只有自動測試覆蓋，尚未實機重測。沒有可用的 Chat/Work 帳號，也沒有實機錄到已登入的 Grok 頁面，所以下一次實機檢查是 Chat/Work 帳號自動送出一則提示，以及已登入的 Grok 窗格維持 Ready。已安裝的 app 自 2026-09-30 起，會透過 adapter 更新（啟動時，以及每六小時）取得 Grok 與 ChatGPT 的 adapter 更新，但 ChatGPT Chat/Work 的 engine 變更需要 v1.9.6。provider 的 engine 若靜默或卡住、而頁面始終沒有被換掉，這一步仍會等到 10 分鐘不活動窗口和 60 分鐘絕對上限。Meta 維持 `inputStrategy: "default"`。Meta 的停止、新對話重置與 profile 持久化仍未驗證，Grok Heavy 也沒有執行。先前的 Windows packaged launch 證據、較早的 Apple Silicon ChatGPT／Claude／Gemini 登入回報（Grok 卡在 Cloudflare），以及 Linux 僅 CI packaging，仍是目前紀錄。v1.9.6 沒有新的 Windows、macOS 或 Linux 啟動檢查。
 - Meta AI 的訪客、Email／手機或 Facebook／Instagram 登入必須在 Meta 窗格內完成。在別的瀏覽器登入無法回到 app。
-- Snapshot／replay／checkpoint 只維護既有相容性。除了實驗性的 Meta AI 備用選項外，本功能凍結版本不規劃 marketplace、graph editor、更多 provider 擴充、新 persistence schema、內嵌 terminal agent、telemetry、Developer ID／notarization 計畫或 self-updater。
+- 快照、重播與檢查點維持既有相容性。
 
 證據詳見[相容性矩陣](./docs/COMPATIBILITY.md)。CI 與自動測試不會被包裝成「已用真實 provider 帳號或實機桌面驗證」。
 

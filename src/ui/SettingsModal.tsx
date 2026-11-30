@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AI_PROVIDERS } from '../../shared/constants';
+import { ACTIVE_PROVIDER_COUNT, AI_PROVIDERS, ALL_AI_PROVIDERS } from '../../shared/constants';
 import type { AIProvider, ProviderState } from '../../shared/types';
 import { buildAdapterPermissionSummary } from './adapterPermissions';
 import { AdapterAccessPanel } from './FocusPane';
@@ -7,7 +7,7 @@ import { useI18n } from '../i18n/context';
 import { formatI18n } from '../i18n/t';
 import type { PresentationByProvider } from './presentation';
 import {
-  activeProvidersForStandby,
+  activeProviderReplacements,
   type AppSettings,
   DEFAULT_FONT_SIZE,
   MIN_FONT_SIZE,
@@ -37,12 +37,7 @@ import { ModalDialog } from './ModalDialog';
 import { createSettingsPersistence } from './settingsPersistence';
 import { createTrailingDebounce, type TrailingDebounce } from './trailingDebounce';
 
-const PROVIDERS = Object.keys(AI_PROVIDERS) as AIProvider[];
-const STANDBY_OPTIONS = PROVIDERS.filter((provider) => provider !== 'kimi');
-
-function displayedProvider(provider: AIProvider, useKimi: boolean): AIProvider {
-  return useKimi && provider === 'claude' ? 'kimi' : provider;
-}
+const PROVIDERS = ALL_AI_PROVIDERS;
 
 type UpdateCheckState =
   | { status: 'idle' }
@@ -62,30 +57,21 @@ interface PendingFontSizeUpdate {
   updateSeq: number;
 }
 
-interface PersistSettingsOptions {
-  standbyProvider?: AIProvider;
-}
-
-// Exported for the persistence regression test; keeping the merge beside the
-// modal makes its live-prop precedence explicit.
 // eslint-disable-next-line react-refresh/only-export-components
-export function applyStandbyProviderToLiveSettings(
-  previousStandbyProvider: AIProvider,
-  nextStandbyProvider: AIProvider,
+export function applyActiveProvidersToLiveSettings(
+  previousActiveProviders: readonly AIProvider[],
+  nextActiveProviders: readonly AIProvider[],
   openProviders: readonly AIProvider[],
   presentation: PresentationByProvider,
 ): Pick<AppSettings, 'openProviders' | 'presentation'> {
-  if (previousStandbyProvider === nextStandbyProvider) {
-    return { openProviders: [...openProviders], presentation: { ...presentation } };
+  const nextPresentation = { ...presentation };
+  for (const [removed, added] of activeProviderReplacements(previousActiveProviders, nextActiveProviders)) {
+    nextPresentation[removed] = 'chip';
+    nextPresentation[added] = 'side';
   }
-
   return {
-    openProviders: openProviders.filter((provider) => provider !== nextStandbyProvider),
-    presentation: {
-      ...presentation,
-      [previousStandbyProvider]: 'side',
-      [nextStandbyProvider]: 'chip',
-    },
+    openProviders: openProviders.filter((provider) => nextActiveProviders.includes(provider)),
+    presentation: nextPresentation,
   };
 }
 
@@ -116,6 +102,7 @@ export function SettingsModal({
     ? [activeModeRoleSettings, ...roleModes.filter((roleMode) => roleMode !== activeModeRoleSettings)]
     : roleModes;
   const [draft, setDraft] = useState<AppSettings | undefined>();
+  const [selectedProviders, setSelectedProviders] = useState<AIProvider[]>(() => draft?.activeProviders ?? []);
   const [fontSizeText, setFontSizeText] = useState<string | undefined>();
   const [expandedRoleModes, setExpandedRoleModes] = useState<(keyof ModeRoleAssignments)[]>([]);
   const [saved, setSaved] = useState(false);
@@ -133,6 +120,9 @@ export function SettingsModal({
   const fontSizeUpdateSeqRef = useRef(0);
   const liveRef = useRef({ openProviders, focusPaneWidth, presentation });
   const saveInFlightRef = useRef(false);
+  const lineupComplete = selectedProviders.length === ACTIVE_PROVIDER_COUNT;
+  const lineupChanged = selectedProviders.some((provider) => !settingsPersistenceRef.current.current()?.activeProviders.includes(provider));
+  const canSaveLineup = lineupComplete && (!providerSelectionDisabled || !lineupChanged);
   liveRef.current = { openProviders, focusPaneWidth, presentation };
 
   useEffect(() => {
@@ -149,6 +139,7 @@ export function SettingsModal({
     }
     let disposed = false;
     setDraft(undefined);
+    setSelectedProviders([]);
     fontSizeDebounceRef.current?.cancel();
     setFontSizeText(undefined);
     setSaved(false);
@@ -161,6 +152,7 @@ export function SettingsModal({
         if (disposed || modalSession !== modalSessionRef.current) return;
         const live = liveRef.current;
         setError(undefined);
+        setSelectedProviders(loaded.activeProviders);
         setDraft({
           ...loaded,
           openProviders: live.openProviders,
@@ -174,6 +166,7 @@ export function SettingsModal({
         const fallback = normalizeSettings({});
         const live = liveRef.current;
         settingsPersistenceRef.current.replaceCurrent(fallback);
+        setSelectedProviders(fallback.activeProviders);
         setDraft({
           ...fallback,
           openProviders: live.openProviders,
@@ -207,26 +200,18 @@ export function SettingsModal({
     setDraft((current) => (current ? { ...current, ...patch } : current));
   };
 
-  const persistSettingsPatch = (
-    patch: Partial<AppSettings>,
-    options: PersistSettingsOptions = {},
-  ): Promise<AppSettings> =>
+  const persistSettingsPatch = (patch: Partial<AppSettings>): Promise<AppSettings> =>
     settingsPersistenceRef.current.update(() => {
       const live = liveRef.current;
-      const liveProviderSettings = options.standbyProvider
-        ? applyStandbyProviderToLiveSettings(
-            displayedProvider(settingsPersistenceRef.current.current()?.standbyProvider ?? options.standbyProvider,
-              settingsPersistenceRef.current.current()?.useKimi ?? false),
-            displayedProvider(options.standbyProvider, patch.useKimi ?? false),
+      const previous = settingsPersistenceRef.current.current();
+      const liveProviderSettings = patch.activeProviders && previous
+        ? applyActiveProvidersToLiveSettings(
+            previous.activeProviders,
+            patch.activeProviders,
             live.openProviders,
             live.presentation,
           )
         : { openProviders: [...live.openProviders], presentation: { ...live.presentation } };
-      const previous = settingsPersistenceRef.current.current();
-      if (patch.useKimi !== undefined && patch.useKimi !== previous?.useKimi) {
-        const active = patch.useKimi ? 'kimi' : 'claude';
-        liveProviderSettings.presentation[active] = 'side';
-      }
       return {
         ...patch,
         ...liveProviderSettings,
@@ -236,7 +221,7 @@ export function SettingsModal({
 
   const applySavedSettings = (settings: AppSettings) => {
     // A queued autosave can start before React renders the new parent props.
-    // Keep its live provider state aligned with the just-committed standby swap.
+    // Keep its live provider state aligned with the just-committed lineup.
     liveRef.current = {
       openProviders: settings.openProviders,
       focusPaneWidth: settings.focusPaneWidth,
@@ -294,35 +279,22 @@ export function SettingsModal({
     fontSizeDebounceRef.current?.schedule({ fontSize, updateSeq });
   };
 
-  const updateStandbyProvider = (standbyProvider: AIProvider) => {
-    if (!draft || standbyProvider === draft.standbyProvider || providerSelectionDisabled || saveInFlightRef.current) return;
-    const previousStandby = draft.standbyProvider;
-    updateDraft({
-      standbyProvider,
-      modeRoles: replaceModeRoleProvider(
-        draft.modeRoles,
-        displayedProvider(standbyProvider, draft.useKimi),
-        displayedProvider(previousStandby, draft.useKimi),
-      ),
-      openProviders: draft.openProviders.filter((provider) => provider !== displayedProvider(standbyProvider, draft.useKimi)),
-      presentation: {
-        ...draft.presentation,
-        [displayedProvider(previousStandby, draft.useKimi)]: 'side',
-        [displayedProvider(standbyProvider, draft.useKimi)]: 'chip',
-      },
-    });
-  };
-
-  const updateUseKimi = (useKimi: boolean) => {
+  const toggleProvider = (provider: AIProvider) => {
     if (!draft || providerSelectionDisabled || saveInFlightRef.current) return;
-    const claudeWasStandby = useKimi && draft.standbyProvider === 'claude';
-    const previous = claudeWasStandby ? 'meta' : useKimi ? 'claude' : 'kimi';
-    const next = useKimi ? 'kimi' : 'claude';
-    updateDraft({
-      useKimi,
-      standbyProvider: claudeWasStandby ? 'meta' : draft.standbyProvider,
-      modeRoles: replaceModeRoleProvider(draft.modeRoles, previous, next),
-    });
+    const checked = selectedProviders.includes(provider);
+    if (!checked && lineupComplete) return;
+    const next = checked ? selectedProviders.filter((candidate) => candidate !== provider) : [...selectedProviders, provider];
+    setSelectedProviders(next);
+    if (next.length !== ACTIVE_PROVIDER_COUNT) {
+      updateDraft({});
+      return;
+    }
+    const replacements = activeProviderReplacements(draft.activeProviders, next);
+    let modeRoles = draft.modeRoles;
+    for (const [removed, added] of replacements) {
+      modeRoles = replaceModeRoleProvider(modeRoles, removed, added);
+    }
+    updateDraft({ activeProviders: draft.activeProviders.map((candidate) => replacements.get(candidate) ?? candidate), modeRoles });
   };
 
   const closeSettings = async () => {
@@ -340,7 +312,7 @@ export function SettingsModal({
   };
 
   const save = async () => {
-    if (!draft || saveInFlightRef.current) return;
+    if (!draft || !canSaveLineup || saveInFlightRef.current) return;
     saveInFlightRef.current = true;
     const modalSession = modalSessionRef.current;
     const draftUpdateSeq = draftUpdateSeqRef.current;
@@ -350,10 +322,7 @@ export function SettingsModal({
     setSaving(true);
     setError(undefined);
     try {
-      const next = await persistSettingsPatch(
-        { ...draft },
-        { standbyProvider: draft.standbyProvider },
-      );
+      const next = await persistSettingsPatch(draft);
       applySavedSettings(next);
       if (modalSession === modalSessionRef.current && draftUpdateSeq === draftUpdateSeqRef.current) {
         setSaved(true);
@@ -434,6 +403,7 @@ export function SettingsModal({
                 >
                   <option value="system">{t('settings.language.system')}</option>
                   <option value="en">{t('settings.language.en')}</option>
+                  <option value="zh-CN">{t('settings.language.zhCN')}</option>
                   <option value="zh-TW">{t('settings.language.zhTW')}</option>
                   <option value="ja">{t('settings.language.ja')}</option>
                   <option value="de">{t('settings.language.de')}</option>
@@ -454,6 +424,7 @@ export function SettingsModal({
                 >
                   <option value="auto">{t('settings.responseLanguage.auto')}</option>
                   <option value="en">{t('settings.language.en')}</option>
+                  <option value="zh-CN">{t('settings.language.zhCN')}</option>
                   <option value="zh-TW">{t('settings.language.zhTW')}</option>
                   <option value="ja">{t('settings.language.ja')}</option>
                   <option value="de">{t('settings.language.de')}</option>
@@ -505,54 +476,29 @@ export function SettingsModal({
                   {t('settings.providers')}
                 </h3>
                 <p id="settings-providers-description" className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-500">
-                  {t('settings.providersDescription')}
+                  {formatI18n(t('settings.providersDescription'), { total: ACTIVE_PROVIDER_COUNT })}
                 </p>
               </div>
-              <label className="block text-xs text-zinc-600 dark:text-zinc-400">
-                <span className="mb-1 block font-medium text-zinc-700 dark:text-zinc-300">
-                  {t('settings.providersSelect')}
-                </span>
-                <select
-                  value={draft.standbyProvider}
-                  disabled={providerSelectionDisabled || saving}
-                  aria-describedby={
-                    providerSelectionDisabled ? 'settings-providers-unavailable' : 'settings-providers-description'
-                  }
-                  title={providerSelectionDisabled ? t('input.workflowRunning') : undefined}
-                  onChange={(event) => updateStandbyProvider(event.target.value as AIProvider)}
-                  className="w-full border border-zinc-300 bg-zinc-50 px-2 py-1.5 text-sm text-zinc-900 outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-sky-600"
-                >
-                  {STANDBY_OPTIONS.filter((provider) => !draft.useKimi || provider !== 'claude').map((provider) => (
-                    <option key={provider} value={provider}>
-                      {AI_PROVIDERS[displayedProvider(provider, draft.useKimi)].name}{provider === 'meta' ? ` — ${t('settings.providersDefault')}` : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
-                <input
-                  type="checkbox"
-                  checked={draft.useKimi}
-                  disabled={providerSelectionDisabled || saving}
-                  onChange={(event) => updateUseKimi(event.target.checked)}
-                />
-                {t('settings.useKimi')}
-              </label>
-              {providerSelectionDisabled ? (
-                <p id="settings-providers-unavailable" className="text-xs text-zinc-500 dark:text-zinc-500">
-                  {t('input.workflowRunning')}
-                </p>
-              ) : null}
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('settings.providers')}>
-                {activeProvidersForStandby(draft.standbyProvider, draft.useKimi).map((provider) => (
-                  <span key={provider} className="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-                    {AI_PROVIDERS[provider].name} · {t('settings.providerActive')}
-                  </span>
-                ))}
-                <span className="rounded-full border border-zinc-300 bg-zinc-100 px-2 py-1 text-xs text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-                  {AI_PROVIDERS[displayedProvider(draft.standbyProvider, draft.useKimi)].name} · {t('settings.providerStandby')}
-                </span>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label={t('settings.providers')} aria-describedby="settings-providers-description">
+                {PROVIDERS.map((provider) => {
+                  const checked = selectedProviders.includes(provider);
+                  return (
+                    <label key={provider} className="flex items-center gap-2 rounded border border-zinc-200 px-3 py-2 text-sm text-zinc-700 dark:border-zinc-700 dark:text-zinc-200">
+                      <input
+                        type="checkbox"
+                        value={provider}
+                        checked={checked}
+                        disabled={providerSelectionDisabled || saving || (!checked && lineupComplete)}
+                        onChange={() => toggleProvider(provider)}
+                      />
+                      {AI_PROVIDERS[provider].name}
+                    </label>
+                  );
+                })}
               </div>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400" aria-live="polite">
+                {providerSelectionDisabled ? t('input.workflowRunning') : formatI18n(t('settings.providersSelected'), { selected: selectedProviders.length, total: ACTIVE_PROVIDER_COUNT })}
+              </p>
             </section>
 
             <section className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-4">
@@ -581,6 +527,7 @@ export function SettingsModal({
                         <span className="mb-1 block">{t(MODE_ROLE_LABEL_KEYS[roleMode][role])}</span>
                         <select
                           value={(draft.modeRoles[roleMode] as unknown as Record<string, AIProvider>)[role]}
+                          disabled={!lineupComplete || saving}
                           onChange={(event) =>
                             updateDraft({
                               modeRoles: assignModeRole(draft.modeRoles, roleMode, role, event.target.value as AIProvider),
@@ -588,7 +535,7 @@ export function SettingsModal({
                           }
                           className="w-full border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-1.5 text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:border-sky-500 dark:focus:border-sky-600"
                         >
-                          {activeProvidersForStandby(draft.standbyProvider, draft.useKimi).map((provider) => (
+                          {draft.activeProviders.map((provider) => (
                             <option key={provider} value={provider}>{AI_PROVIDERS[provider].name}</option>
                           ))}
                         </select>
@@ -740,7 +687,7 @@ export function SettingsModal({
               type="button"
               className="min-w-16 border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950 px-3 py-1.5 text-sm text-sky-700 dark:text-sky-100 hover:bg-sky-100 dark:hover:bg-sky-900 disabled:cursor-not-allowed disabled:opacity-50"
               onClick={() => void save()}
-              disabled={!draft || saving}
+              disabled={!draft || !canSaveLineup || saving}
             >
               {saved ? t('settings.saved') : t('settings.save')}
             </button>

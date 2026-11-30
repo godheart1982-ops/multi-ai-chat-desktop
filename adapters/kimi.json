@@ -1,7 +1,7 @@
 {
   "$schema": "./schema.json",
   "schemaVersion": 1,
-  "adapterVersion": 1,
+  "adapterVersion": 2,
   "provider": "kimi",
   "displayName": "Kimi",
   "urls": {
@@ -14,16 +14,18 @@
     "ssoMatch": []
   },
   "inputSelectors": [
+    ".chat-editor .chat-input-editor[contenteditable=\"true\"]",
     "#chat-box .chat-input-editor[contenteditable=\"true\"]"
   ],
   "sendButtonSelectors": [
-    "#chat-box .send-button-container:has(.send-icon)"
+    ".send-button-container:not(.disabled, .loading, .stop):has(.send-icon)"
   ],
   "responseSelectors": [
     ".segment-assistant .segment-content-box > .markdown-container > .markdown",
     ".segment-assistant .toolcall-rollup__tail .markdown"
   ],
   "loginDetectors": [
+    ".chat-editor .chat-input-editor[contenteditable=\"true\"]",
     "#chat-box .chat-input-editor[contenteditable=\"true\"]"
   ],
   "loggedOutDetectors": [
@@ -32,14 +34,18 @@
     "[data-testid=\"login-code-input\"]"
   ],
   "thinkingDetectors": [
-    "#chat-box .send-button-container:has(.stop-icon)",
-    "#chat-box button[aria-label=\"Stop\"]",
-    "#chat-box button[aria-label=\"停止生成\"]"
+    ".send-button-container.stop",
+    ".send-button-container.loading",
+    ".send-button-container:has(.stop-icon)",
+    ".chat-editor button[aria-label=\"Stop\"]",
+    ".chat-editor button[aria-label=\"停止生成\"]",
+    ".segment-assistant .toolcall-flow.is-streaming"
   ],
   "stopButtonSelectors": [
-    "#chat-box .send-button-container:has(.stop-icon)",
-    "#chat-box button[aria-label=\"Stop\"]",
-    "#chat-box button[aria-label=\"停止生成\"]"
+    ".send-button-container.stop",
+    ".send-button-container:has(.stop-icon)",
+    ".chat-editor button[aria-label=\"Stop\"]",
+    ".chat-editor button[aria-label=\"停止生成\"]"
   ],
   "inputStrategy": "default",
   "sendStrategy": "click",

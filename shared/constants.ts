@@ -53,7 +53,7 @@ export const AI_PROVIDERS: Record<AIProvider, {
 
 export const DOCK_SLOT_PROVIDERS = ['chatgpt', 'claude', 'gemini', 'grok'] as const satisfies readonly AIProvider[];
 export const DEFAULT_FREE_TARGET_PROVIDERS = ['chatgpt', 'claude', 'gemini', 'grok'] as const satisfies readonly AIProvider[];
-export const DEFAULT_STANDBY_PROVIDER: AIProvider = 'meta';
+export const ACTIVE_PROVIDER_COUNT = DEFAULT_FREE_TARGET_PROVIDERS.length;
 
 // === Mode Definitions ===
 

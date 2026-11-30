@@ -1,5 +1,5 @@
 import type { AIProvider } from '../../shared/types';
-import { AI_PROVIDERS, ALL_AI_PROVIDERS, DEFAULT_STANDBY_PROVIDER } from '../../shared/constants';
+import { ACTIVE_PROVIDER_COUNT, ALL_AI_PROVIDERS, DEFAULT_FREE_TARGET_PROVIDERS } from '../../shared/constants';
 import { DEFAULT_COLUMN_WIDTHS, type ColumnWidths, clampColumnWidths } from './dockLayout';
 import { DEFAULT_FOCUS_PANE_WIDTH, clampFocusPaneWidth } from './focusLayout';
 import {
@@ -34,8 +34,7 @@ export interface AppSettings {
   columnWidths: ColumnWidths;
   slotAssignment: SlotAssignment;
   modeRoles: ModeRoleAssignments;
-  standbyProvider: AIProvider;
-  useKimi: boolean;
+  activeProviders: AIProvider[];
   openProviders: AIProvider[];
   adapterBaseUrl: string;
   updaterChannel: string;
@@ -46,20 +45,27 @@ export interface AppSettings {
   presentation: PresentationByProvider;
 }
 
-const PROVIDERS = Object.keys(AI_PROVIDERS) as AIProvider[];
-export const SETTINGS_SCHEMA_VERSION = 2;
+const LEGACY_PROVIDERS = [...DEFAULT_FREE_TARGET_PROVIDERS, 'meta'] as const satisfies readonly AIProvider[];
+export const SETTINGS_SCHEMA_VERSION = 3;
 const LEGACY_MODE_ROLE_MIGRATION_VERSION = 1;
 
-export function activeProvidersForStandby(standbyProvider: AIProvider, useKimi = false): AIProvider[] {
-  const standby = useKimi && standbyProvider === 'claude' ? DEFAULT_STANDBY_PROVIDER : standbyProvider;
-  return ALL_AI_PROVIDERS.filter((provider) => provider !== standby && provider !== 'kimi')
+export function activeProvidersForStandby(value: unknown, useKimi = false): AIProvider[] {
+  const standby = LEGACY_PROVIDERS.find((provider) => provider === value && (!useKimi || provider !== 'claude')) ?? 'meta';
+  return LEGACY_PROVIDERS.filter((provider) => provider !== standby)
     .map((provider) => useKimi && provider === 'claude' ? 'kimi' : provider);
 }
 
-export function normalizeStandbyProvider(value: unknown): AIProvider {
-  return typeof value === 'string' && value !== 'kimi' && PROVIDERS.includes(value as AIProvider)
-    ? (value as AIProvider)
-    : DEFAULT_STANDBY_PROVIDER;
+function normalizeActiveProviders(value: unknown, standbyProvider: unknown, useKimi: boolean): AIProvider[] {
+  if (Array.isArray(value) && value.length === ACTIVE_PROVIDER_COUNT) {
+    const providers = providerList(value);
+    if (new Set(providers).size === ACTIVE_PROVIDER_COUNT) return providers;
+  }
+  return activeProvidersForStandby(standbyProvider, useKimi);
+}
+
+export function activeProviderReplacements(previous: readonly AIProvider[], next: readonly AIProvider[]): Map<AIProvider, AIProvider> {
+  const added = next.filter((provider) => !previous.includes(provider));
+  return new Map(previous.filter((provider) => !next.includes(provider)).map((provider, index) => [provider, added[index]]));
 }
 
 export function defaultSettings(): AppSettings {
@@ -74,8 +80,7 @@ export function defaultSettings(): AppSettings {
     columnWidths: { ...DEFAULT_COLUMN_WIDTHS },
     slotAssignment: { ...DEFAULT_SLOT_ASSIGNMENT },
     modeRoles: normalizeModeRoleAssignments(undefined),
-    standbyProvider: DEFAULT_STANDBY_PROVIDER,
-    useKimi: false,
+    activeProviders: [...DEFAULT_FREE_TARGET_PROVIDERS],
     openProviders: [],
     adapterBaseUrl: '',
     updaterChannel: 'stable',
@@ -93,7 +98,7 @@ function stringValue(value: unknown, fallback: string): string {
 
 function providerList(value: unknown): AIProvider[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((provider): provider is AIProvider => PROVIDERS.includes(provider));
+  return value.filter((provider): provider is AIProvider => ALL_AI_PROVIDERS.includes(provider));
 }
 
 function snapshotRedactionTier(value: unknown, fallback: SnapshotRedactionTier): SnapshotRedactionTier {
@@ -138,7 +143,7 @@ function focusPaneWidth(value: unknown, legacyColumnWidths: unknown, fallback: n
 export function normalizeSettings(value: unknown): AppSettings {
   const defaults = defaultSettings();
   if (!value || typeof value !== 'object') return defaults;
-  const input = value as Partial<Record<keyof AppSettings, unknown>>;
+  const input = value as Partial<Record<keyof AppSettings | 'standbyProvider' | 'useKimi', unknown>>;
   const normalizedColumnWidths = columnWidths(input.columnWidths, defaults.columnWidths);
   const storedSchemaVersion =
     typeof input.settingsSchemaVersion === 'number' &&
@@ -146,17 +151,14 @@ export function normalizeSettings(value: unknown): AppSettings {
     input.settingsSchemaVersion >= 0
       ? input.settingsSchemaVersion
       : 0;
-  const useKimi = input.useKimi === true;
-  const storedStandby = normalizeStandbyProvider(input.standbyProvider);
-  const normalizedStandbyProvider = useKimi && storedStandby === 'claude' ? DEFAULT_STANDBY_PROVIDER : storedStandby;
-  const activeProviders = activeProvidersForStandby(normalizedStandbyProvider, useKimi);
-  const inactiveProviders = PROVIDERS.filter((provider) => !activeProviders.includes(provider));
+  const activeProviders = normalizeActiveProviders(input.activeProviders, input.standbyProvider, input.useKimi === true);
+  const inactiveProviders = ALL_AI_PROVIDERS.filter((provider) => !activeProviders.includes(provider));
   const normalizedModeRoles =
     storedSchemaVersion < LEGACY_MODE_ROLE_MIGRATION_VERSION
       ? migrateLegacyModeRoleAssignments(input.modeRoles, defaults.modeRoles)
       : normalizeModeRoleAssignments(input.modeRoles, defaults.modeRoles);
-  const standbyPresentation = Object.fromEntries(
-    PROVIDERS.map((provider) => [provider, inactiveProviders.includes(provider) ? 'chip' : 'side']),
+  const lineupPresentation = Object.fromEntries(
+    ALL_AI_PROVIDERS.map((provider) => [provider, activeProviders.includes(provider) ? 'side' : 'chip']),
   ) as PresentationByProvider;
   const presentationInput = input.presentation && typeof input.presentation === 'object'
     ? {
@@ -164,7 +166,7 @@ export function normalizeSettings(value: unknown): AppSettings {
         ...Object.fromEntries(inactiveProviders.map((provider) => [provider, 'chip'])),
       }
     : input.presentation;
-  const normalizedPresentation = normalizePresentation(presentationInput, standbyPresentation);
+  const normalizedPresentation = normalizePresentation(presentationInput, lineupPresentation);
 
   return {
     settingsSchemaVersion: SETTINGS_SCHEMA_VERSION,
@@ -177,8 +179,7 @@ export function normalizeSettings(value: unknown): AppSettings {
     columnWidths: normalizedColumnWidths,
     slotAssignment: normalizeSlotAssignment(input.slotAssignment, defaults.slotAssignment),
     modeRoles: keepModeRolesWithinProviders(normalizedModeRoles, activeProviders),
-    standbyProvider: normalizedStandbyProvider,
-    useKimi,
+    activeProviders,
     openProviders: Array.from(new Set(providerList(input.openProviders))).filter((provider) => activeProviders.includes(provider)),
     adapterBaseUrl: stringValue(input.adapterBaseUrl, defaults.adapterBaseUrl),
     updaterChannel: stringValue(input.updaterChannel, defaults.updaterChannel),

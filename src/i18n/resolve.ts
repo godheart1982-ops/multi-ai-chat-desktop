@@ -1,9 +1,9 @@
-export type LanguageSetting = 'system' | 'en' | 'zh-TW' | 'ja' | 'de';
+export type LanguageSetting = 'system' | 'en' | 'zh-CN' | 'zh-TW' | 'ja' | 'de';
 export type Locale = Exclude<LanguageSetting, 'system'>;
 export type ResponseLanguageSetting = 'auto' | Locale;
 
-export const LANGUAGE_SETTINGS = ['system', 'en', 'zh-TW', 'ja', 'de'] as const satisfies readonly LanguageSetting[];
-export const RESPONSE_LANGUAGE_SETTINGS = ['auto', 'en', 'zh-TW', 'ja', 'de'] as const satisfies readonly ResponseLanguageSetting[];
+export const LANGUAGE_SETTINGS = ['system', 'en', 'zh-CN', 'zh-TW', 'ja', 'de'] as const satisfies readonly LanguageSetting[];
+export const RESPONSE_LANGUAGE_SETTINGS = ['auto', 'en', 'zh-CN', 'zh-TW', 'ja', 'de'] as const satisfies readonly ResponseLanguageSetting[];
 
 export function isLanguageSetting(value: unknown): value is LanguageSetting {
   return typeof value === 'string' && LANGUAGE_SETTINGS.includes(value as LanguageSetting);
@@ -34,7 +34,12 @@ export function resolveLocale(language: LanguageSetting, navigatorLanguages: rea
 
 function localeFromNavigatorLanguage(language: string): Locale | undefined {
   const normalized = language.trim().toLowerCase().replace(/_/g, '-');
-  if (normalized === 'zh' || normalized.startsWith('zh-')) return 'zh-TW';
+  if (normalized === 'zh' || normalized.startsWith('zh-')) {
+    const parts = normalized.split('-');
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans') || parts.some((part) => part === 'cn' || part === 'sg' || part === 'my')) return 'zh-CN';
+    return 'zh-TW';
+  }
   if (normalized === 'ja' || normalized.startsWith('ja-')) return 'ja';
   if (normalized === 'de' || normalized.startsWith('de-')) return 'de';
   if (normalized === 'en' || normalized.startsWith('en-')) return 'en';
