@@ -5,7 +5,7 @@ import type { AIProvider, ChatMode, DebateRoles, ConsultRoles, CodingRoles, Roun
 
 // === AI Provider Info ===
 
-export const ALL_AI_PROVIDERS = ['chatgpt', 'claude', 'gemini', 'grok', 'meta', 'kimi'] as const satisfies readonly AIProvider[];
+export const ALL_AI_PROVIDERS = ['chatgpt', 'claude', 'gemini', 'grok', 'meta', 'kimi', 'deepseek', 'doubao'] as const satisfies readonly AIProvider[];
 
 export const AI_PROVIDERS: Record<AIProvider, {
   name: string;
@@ -49,11 +49,24 @@ export const AI_PROVIDERS: Record<AIProvider, {
     loginUrl: 'https://www.kimi.com/',
     color: '#5256da',
   },
+  deepseek: {
+    name: 'DeepSeek',
+    url: 'https://chat.deepseek.com/',
+    loginUrl: 'https://chat.deepseek.com/sign_in',
+    color: '#4d6bfe',
+  },
+  doubao: {
+    name: '豆包',
+    url: 'https://www.doubao.com/chat/',
+    loginUrl: 'https://www.doubao.com/chat/',
+    color: '#3278ff',
+  },
 };
 
 export const DOCK_SLOT_PROVIDERS = ['chatgpt', 'claude', 'gemini', 'grok'] as const satisfies readonly AIProvider[];
 export const DEFAULT_FREE_TARGET_PROVIDERS = ['chatgpt', 'claude', 'gemini', 'grok'] as const satisfies readonly AIProvider[];
 export const ACTIVE_PROVIDER_COUNT = DEFAULT_FREE_TARGET_PROVIDERS.length;
+export const MIN_ACTIVE_PROVIDERS = 1;
 
 // === Mode Definitions ===
 
@@ -106,7 +119,7 @@ export const DEFAULT_DEBATE_ROLES: DebateRoles = {
   summary: 'gemini',
 };
 
-export const DEFAULT_CONSULT_ROLES: ConsultRoles = {
+export const DEFAULT_CONSULT_ROLES: ConsultRoles & { reviewer: AIProvider } = {
   first: 'chatgpt',
   second: 'grok',
   reviewer: 'claude',
@@ -219,6 +232,78 @@ function brainstormBuildPrompt(
 
 // === Prompt Templates for Serial Modes ===
 
+// Keep combined downstream consult prompts below each provider's web paste/attachment threshold.
+export const CONSULT_TOTAL_BUDGET_CHARS = 9000;
+export const CONSULT_PROVIDER_BUDGET_CHARS: Record<AIProvider, number> = {
+  chatgpt: 9000,
+  claude: 9000,
+  gemini: 20000,
+  grok: 12000,
+  meta: 10000,
+  kimi: 12000,
+  deepseek: 12000,
+  doubao: 12000,
+};
+export const CONSULT_SEGMENT_MAX_CHARS = 4500;
+
+export function consultBudgetForProvider(provider?: AIProvider): number {
+  return provider ? CONSULT_PROVIDER_BUDGET_CHARS[provider] : CONSULT_TOTAL_BUDGET_CHARS;
+}
+
+export function truncateConsultSegment(text: string, maxChars = CONSULT_SEGMENT_MAX_CHARS): string {
+  if (text.length <= maxChars) return text;
+  const noticeReserve = 40;
+  const usable = Math.max(200, maxChars - noticeReserve);
+  const headChars = Math.floor(usable * 0.78);
+  const tailChars = Math.max(80, usable - headChars);
+  const head = text.slice(0, headChars).trimEnd();
+  const tail = text.slice(-tailChars).trimStart();
+  const omitted = Math.max(0, text.length - head.length - tail.length);
+  return `${head}\n\n[…中間內容因篇幅過長已省略，共省略 ${omitted} 字…]\n\n${tail}`;
+}
+
+function isUsableConsultReply(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (trimmed === '[Skipped]') return false;
+  if (/^\[Error:\s*[\s\S]*\]$/.test(trimmed)) return false;
+  return true;
+}
+
+export function fitConsultSegments(
+  texts: readonly string[],
+  totalBudget = CONSULT_TOTAL_BUDGET_CHARS,
+): string[] {
+  const total = texts.reduce((sum, text) => sum + text.length, 0);
+  if (total <= totalBudget || texts.length === 0) return [...texts];
+
+  // Give shorter replies their full length and distribute remaining budget fairly among longer ones.
+  const limits = new Array<number>(texts.length).fill(0);
+  const remaining = new Set<number>(texts.map((_, index) => index));
+  let budgetLeft = totalBudget;
+
+  while (remaining.size > 0) {
+    const share = Math.floor(budgetLeft / remaining.size);
+    let settledShort = false;
+    for (const index of [...remaining]) {
+      if (texts[index].length <= share) {
+        limits[index] = texts[index].length;
+        budgetLeft -= texts[index].length;
+        remaining.delete(index);
+        settledShort = true;
+      }
+    }
+    if (!settledShort) {
+      for (const index of remaining) {
+        limits[index] = Math.max(400, share);
+      }
+      break;
+    }
+  }
+
+  return texts.map((text, index) => truncateConsultSegment(text, limits[index]));
+}
+
 export const PROMPTS = {
   brainstorm: {
     buildPrompt: brainstormBuildPrompt,
@@ -236,6 +321,10 @@ export const PROMPTS = {
   consult: {
     first: (question: string) => question,
     second: (question: string) => question,
+    initial: (question: string, initialCount: number) =>
+      initialCount >= 3
+        ? `${question}\n\n（請給出完整、準確、有條理的回答，保留關鍵事實、數據與邊界條件，避免空泛湊字；建議控制在約 ${initialCount >= 4 ? '800-1500' : '1000-1800'} 字，視問題複雜度可適當詳略。）`
+        : question,
     reviewer: (
       question: string,
       firstResponse: string,
@@ -244,6 +333,31 @@ export const PROMPTS = {
       secondName: string,
     ) =>
       `使用者問了：「${question}」\n\n${firstName} 的回答：\n${firstResponse}\n\n${secondName} 的回答：\n${secondResponse}\n\n請檢查兩人說的對不對，對比他們的差異，指出誰的觀點更完整，有沒有遺漏或錯誤。也請你做些研究，補上你自己的答案。`,
+    reviewerMulti: (
+      question: string,
+      entries: Array<{ name: string; text: string }>,
+      targetProvider?: AIProvider,
+    ) => {
+      const usableEntries = entries.filter((entry) => isUsableConsultReply(entry.text));
+      const activeEntries = usableEntries.length > 0 ? usableEntries : entries;
+      const fitted = fitConsultSegments(
+        activeEntries.map((entry) => entry.text),
+        consultBudgetForProvider(targetProvider),
+      );
+      if (activeEntries.length === 2 && entries.length === 2) {
+        return PROMPTS.consult.reviewer(
+          question,
+          fitted[0],
+          activeEntries[0].name,
+          fitted[1],
+          activeEntries[1].name,
+        );
+      }
+      const sections = activeEntries
+        .map((entry, index) => `${entry.name} 的回答：\n${fitted[index]}`)
+        .join('\n\n');
+      return `使用者問了：「${question}」\n\n${sections}\n\n請檢查以上 ${activeEntries.length} 位的回答是否準確，對比他們的核心差異，指出誰的觀點更完整、有沒有遺漏或錯誤，並補上你自己的審查觀點與關鍵補充。`;
+    },
     summary: (
       question: string,
       firstResponse: string,
@@ -254,6 +368,39 @@ export const PROMPTS = {
       reviewerName: string,
     ) =>
       `使用者問了：「${question}」\n\n${firstName} 的回答：\n${firstResponse}\n\n${secondName} 的回答：\n${secondResponse}\n\n${reviewerName} 的審查：\n${reviewerResponse}\n\n請綜合以上三位的回答，找出共識與分歧，總結他們的說法，並做點研究補上你自己的最終答案。`,
+    summaryMulti: (
+      question: string,
+      entries: Array<{ name: string; text: string }>,
+      reviewer?: { name: string; text: string },
+      targetProvider?: AIProvider,
+    ) => {
+      const usableEntries = entries.filter((entry) => isUsableConsultReply(entry.text));
+      const activeEntries = usableEntries.length > 0 ? usableEntries : entries;
+      const activeReviewer = reviewer && isUsableConsultReply(reviewer.text) ? reviewer : undefined;
+      const allTexts = activeReviewer
+        ? [...activeEntries.map((entry) => entry.text), activeReviewer.text]
+        : activeEntries.map((entry) => entry.text);
+      const fitted = fitConsultSegments(allTexts, consultBudgetForProvider(targetProvider));
+      if (activeEntries.length === 2 && entries.length === 2 && activeReviewer) {
+        return PROMPTS.consult.summary(
+          question,
+          fitted[0],
+          activeEntries[0].name,
+          fitted[1],
+          activeEntries[1].name,
+          fitted[2],
+          activeReviewer.name,
+        );
+      }
+      const sections = activeEntries
+        .map((entry, index) => `${entry.name} 的回答：\n${fitted[index]}`)
+        .join('\n\n');
+      const reviewSection = activeReviewer
+        ? `\n\n${activeReviewer.name} 的審查：\n${fitted[activeEntries.length]}`
+        : '';
+      const totalCount = activeEntries.length + (activeReviewer ? 1 : 0);
+      return `使用者問了：「${question}」\n\n${sections}${reviewSection}\n\n請綜合以上 ${totalCount} 份內容，提煉共識與關鍵分歧，去蕪存菁並給出你自己的最終完整答案。`;
+    },
   },
   roundtable: {
     /**

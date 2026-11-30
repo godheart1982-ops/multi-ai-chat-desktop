@@ -2,13 +2,13 @@
 
 [简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · [日本語](./README.ja.md) · **Deutsch**
 
-Vier angemeldete KI-Websitzungen beantworten eine Frage, prüfen die Antworten und verfeinern das Ergebnis gemeinsam. **In den Einstellungen kannst du vier beliebige Anbieter auswählen. Zur Wahl stehen ChatGPT, Claude, Gemini, Grok, Meta AI und Kimi.** Multi-AI Chat Desktop ist ein Workflow-Hub auf Basis von Tauri 2.
+Vier angemeldete KI-Websitzungen beantworten eine Frage, prüfen die Antworten und verfeinern das Ergebnis gemeinsam. **In den Einstellungen kannst du vier beliebige Anbieter auswählen. Zur Wahl stehen ChatGPT, Claude, Gemini, Grok, Meta AI, Kimi, DeepSeek und Doubao.** Multi-AI Chat Desktop ist ein Workflow-Hub auf Basis von Tauri 2.
 
 [**Offizielle Website öffnen →**](https://ted-h-com.github.io/multi-ai-chat-desktop/?lang=de) · [v1.9.8 herunterladen](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8) · [Alle Releases](https://github.com/TED-H-com/multi-ai-chat-desktop/releases) · MIT · keine API-Schlüssel · keine Analyse
 
 > Diese App automatisiert die Anbieter-Webseiten, die du bereits verwendest. Änderungen an deren Oberfläche können einen Adapter vorübergehend beeinträchtigen; außerdem können die Bedingungen des jeweiligen Dienstes gelten. Verwende nur Konten und Inhalte, zu deren Nutzung du berechtigt bist. Anmeldung, Abonnement, Alter, Nutzungslimits und Sicherheitsprüfungen werden weder umgangen noch automatisiert gelöst.
 
-> Dieser Fork unterstützt die Kimi-Weboberfläche, die Auswahl von vier aus sechs Anbietern und vereinfachtes Chinesisch. Er enthält außerdem Korrekturen für Kimi, Grok und ChatGPT. Die [Änderungen in diesem Fork (Englisch)](./README.en.md#recent-changes-in-this-fork) enthalten weitere Details. Die unten verlinkten Installationspakete für v1.9.8 stammen aus dem Upstream-Projekt.
+> Dieser Fork unterstützt Kimi, DeepSeek und Doubao im Web, die Auswahl von vier aus acht Anbietern, konfigurierbare Multi-Quellen-Beratung (2–4 parallele Erstantworten & optionaler Prüfschritt) und vereinfachtes Chinesisch. Die [Änderungen in diesem Fork (Englisch)](./README.en.md#recent-changes-in-this-fork) enthalten weitere Details. Die unten verlinkten Installationspakete für v1.9.8 stammen aus dem Upstream-Projekt.
 
 ## Zuerst installieren
 

@@ -2,8 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_MODE_ROLE_ASSIGNMENTS,
   assignModeRole,
+  consultHasReviewer,
+  consultInitialCount,
+  keepModeRolesWithinProviders,
   migrateLegacyModeRoleAssignments,
+  modeRoleFieldsForAssignment,
   normalizeModeRoleAssignments,
+  setConsultIncludeReviewer,
+  setConsultInitialCount,
   type ModeRoleAssignments,
 } from '../ui/modeRoleAssignment';
 import { defaultRolesForPreset } from '../ui/presetCatalogData';
@@ -77,5 +83,27 @@ describe('defaultRolesForPreset with custom assignments', () => {
   it('brainstorm preset uses the roundtable assignment', () => {
     const custom = assignModeRole(DEFAULT_MODE_ROLE_ASSIGNMENTS, 'roundtable', 'first', 'grok');
     expect(defaultRolesForPreset('free', 'brainstorm', custom)).toMatchObject({ first: 'grok' });
+  });
+
+  it('supports configurable consult initial responders (2-4) and optional reviewer', () => {
+    const active = ['chatgpt', 'claude', 'gemini', 'grok'] as const;
+    const expanded = setConsultInitialCount(DEFAULT_MODE_ROLE_ASSIGNMENTS, 4, active);
+    expect(consultInitialCount(expanded.consult)).toBe(4);
+    expect(new Set([expanded.consult.first, expanded.consult.second, expanded.consult.third, expanded.consult.fourth]).size).toBe(4);
+    expect(modeRoleFieldsForAssignment('consult', expanded)).toEqual(['first', 'second', 'third', 'fourth', 'reviewer', 'summary']);
+
+    const withoutReviewer = setConsultIncludeReviewer(expanded, false, active);
+    expect(consultHasReviewer(withoutReviewer.consult)).toBe(false);
+    expect(modeRoleFieldsForAssignment('consult', withoutReviewer)).toEqual(['first', 'second', 'third', 'fourth', 'summary']);
+
+    const roundTripped = normalizeModeRoleAssignments(withoutReviewer);
+    expect(roundTripped.consult).toEqual(withoutReviewer.consult);
+
+    const repaired = keepModeRolesWithinProviders(expanded, ['chatgpt', 'deepseek', 'doubao', 'kimi']);
+    expect(repaired.consult.third).toBeDefined();
+    expect(repaired.consult.fourth).toBeDefined();
+    for (const provider of Object.values(repaired.consult)) {
+      expect(['chatgpt', 'deepseek', 'doubao', 'kimi']).toContain(provider);
+    }
   });
 });

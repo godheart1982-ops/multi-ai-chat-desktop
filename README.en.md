@@ -2,7 +2,7 @@
 
 [简体中文](./README.md) · **English** · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · [Deutsch](./README.de.md)
 
-Multi-AI Chat Desktop is a Tauri 2 app that lets signed-in AI web sessions answer, review, and refine a question together. **Choose any four of ChatGPT, Claude, Gemini, Grok, Meta AI, and Kimi in Settings.** New profiles start with ChatGPT, Claude, Gemini, and Grok.
+Multi-AI Chat Desktop is a Tauri 2 app that lets signed-in AI web sessions answer, review, and refine a question together. **Enable any 1 to 8 of ChatGPT, Claude, Gemini, Grok, Meta AI, Kimi, DeepSeek, and Doubao in Settings.** New profiles start with ChatGPT, Claude, Gemini, and Grok.
 
 [**Upstream website →**](https://ted-h-com.github.io/multi-ai-chat-desktop/) · [Download upstream v1.9.8](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8) · [Upstream releases](https://github.com/TED-H-com/multi-ai-chat-desktop/releases) · MIT · no API keys · no analytics
 
@@ -10,7 +10,9 @@ Multi-AI Chat Desktop is a Tauri 2 app that lets signed-in AI web sessions answe
 
 ## Recent changes in this fork
 
-- **Choose any four providers.** Open **Settings → Enabled AIs**, clear one selection, then select a replacement and save. Kimi, Claude, and Meta AI can be enabled together. Existing settings migrate to the new list and sign-ins are retained. Affected workflow roles move to the newly enabled providers.
+- **Flexible 1–8 provider lineup.** Open **Settings → Enabled AIs** and check any 1 to 8 providers (no longer capped at 4), so multi-role workflows can assign a distinct AI to every role. Existing settings migrate cleanly and sign-ins are retained.
+- **DeepSeek and Doubao web integration.** DeepSeek (`chat.deepseek.com`) and Doubao (`www.doubao.com/chat/`) are built-in selectable providers with no API keys required.
+- **Configurable Multi-source Consult.** In **Settings → Workflow roles → Multi-source Consult**, choose 2–4 parallel initial responders (`Initial answer A–D`) and toggle whether to include the review step, with automatic length guidance and safe truncation for long downstream inputs.
 - **Kimi web integration.** Kimi is a selectable provider. The adapter recognizes the active composer during a conversation and accounts for ongoing thinking and tool use when capturing the final answer.
 - **Grok connection status.** On Windows, the app rechecks the WebView2 page title when title-change events are missing. It also checks the latest state before marking a connection stale, reducing false expiry reports while the Grok page is still signed in.
 - **ChatGPT input and send confirmation.** The app targets the visible composer and watches for ongoing generation while confirming a send, reducing false send failures and duplicate retries.

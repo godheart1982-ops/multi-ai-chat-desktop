@@ -39,9 +39,16 @@ function resolveRoles(mode: Exclude<ChatMode, 'free'>, roles?: ModeRoles): ModeR
 
 function parallelAliases(mode: Exclude<ChatMode, 'free'>, roles: ModeRoles): AIProvider[] {
   if (mode === 'consult') {
-    const r = roles as typeof DEFAULT_CONSULT_ROLES;
-    return r.first === r.second ? [r.first] : [];
+    const r = roles as Partial<Record<'first' | 'second' | 'third' | 'fourth', AIProvider>>;
+    const initial = [r.first, r.second, r.third, r.fourth].filter((provider): provider is AIProvider => Boolean(provider));
+    const seen = new Set<AIProvider>();
+    const duplicates = new Set<AIProvider>();
+    for (const provider of initial) {
+      if (seen.has(provider)) duplicates.add(provider);
+      else seen.add(provider);
+    }
+    return [...duplicates];
   }
-  // Roundtable seats may repeat a provider; only consult's parallel pair must differ.
+  // Roundtable seats may repeat a provider; only consult's parallel initial responders must differ.
   return [];
 }

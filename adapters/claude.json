@@ -15,8 +15,8 @@
   "responseSelectors": ["[data-cds=\"AssistantMessage\"] [data-perf-reply-text]", ".font-claude-response", "[data-is-streaming] .font-claude-response", ".font-claude-message"],
   "loginDetectors": [".ProseMirror[contenteditable=\"true\"]", "[contenteditable=\"true\"].ProseMirror"],
   "loggedOutDetectors": ["input[type=\"email\"]", "input[autocomplete=\"email\"]"],
-  "thinkingDetectors": ["[data-is-streaming=\"true\"]", "button[aria-label=\"Stop Response\"]", "button[aria-label=\"Stop response\"]", "button[aria-label=\"Stop\"]"],
-  "stopButtonSelectors": ["button[aria-label=\"Stop Response\"]", "button[aria-label=\"Stop response\"]", "button[aria-label=\"Stop\"]"],
+  "thinkingDetectors": ["[data-is-streaming=\"true\"]", "button[aria-label=\"Stop Response\"]", "button[aria-label=\"Stop response\"]", "button[aria-label=\"Stop\"]", "button[aria-label=\"停止回复\"]", "button[aria-label=\"停止回覆\"]", "button[aria-label=\"停止生成\"]"],
+  "stopButtonSelectors": ["button[aria-label=\"Stop Response\"]", "button[aria-label=\"Stop response\"]", "button[aria-label=\"Stop\"]", "button[aria-label=\"停止回复\"]", "button[aria-label=\"停止回覆\"]", "button[aria-label=\"停止生成\"]"],
   "inputStrategy": "prosemirror-paste",
   "sendStrategy": "click",
   "timing": { "doneDelayMs": 5000, "chunkDebounceMs": 500, "statusIntervalMs": 10000, "backupPollMs": 3000 }

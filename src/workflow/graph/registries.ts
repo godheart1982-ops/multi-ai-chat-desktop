@@ -139,16 +139,55 @@ export const promptBuilders: Record<string, PromptBuilder> = {
   'status.debate.summary': (_args, context) => providerStepStatus('⚔️', 'workflowRole.debate.summary', context),
   'consult.first': (args) => PROMPTS.consult.first(arg(args, 0)),
   'consult.second': (args) => PROMPTS.consult.second(arg(args, 0)),
-  'consult.reviewer': (args) => PROMPTS.consult.reviewer(arg(args, 0), arg(args, 1), arg(args, 2), arg(args, 3), arg(args, 4)),
-  'consult.summary': (args) =>
-    PROMPTS.consult.summary(arg(args, 0), arg(args, 1), arg(args, 2), arg(args, 3), arg(args, 4), arg(args, 5), arg(args, 6)),
+  'consult.initial': (args) => PROMPTS.consult.initial(arg(args, 0), numberArg(args, 1)),
+  'consult.reviewer': (args, context) =>
+    PROMPTS.consult.reviewerMulti(
+      arg(args, 0),
+      [
+        { text: arg(args, 1), name: arg(args, 2) },
+        { text: arg(args, 3), name: arg(args, 4) },
+      ],
+      context.provider,
+    ),
+  'consult.reviewerMulti': (args, context) => {
+    const entries: Array<{ name: string; text: string }> = [];
+    for (let index = 1; index + 1 < args.length; index += 2) {
+      entries.push({ text: arg(args, index), name: arg(args, index + 1) });
+    }
+    return PROMPTS.consult.reviewerMulti(arg(args, 0), entries, context.provider);
+  },
+  'consult.summary': (args, context) =>
+    PROMPTS.consult.summaryMulti(
+      arg(args, 0),
+      [
+        { text: arg(args, 1), name: arg(args, 2) },
+        { text: arg(args, 3), name: arg(args, 4) },
+      ],
+      { text: arg(args, 5), name: arg(args, 6) },
+      context.provider,
+    ),
+  'consult.summaryMulti': (args, context) => {
+    const includeReviewer = numberArg(args, 1) === 1;
+    const reviewer = includeReviewer ? { text: arg(args, 2), name: arg(args, 3) } : undefined;
+    const startIndex = includeReviewer ? 4 : 2;
+    const entries: Array<{ name: string; text: string }> = [];
+    for (let index = startIndex; index + 1 < args.length; index += 2) {
+      entries.push({ text: arg(args, index), name: arg(args, index + 1) });
+    }
+    return PROMPTS.consult.summaryMulti(arg(args, 0), entries, reviewer, context.provider);
+  },
   'label.consult.first': (_args, context) => roleLabel('workflowRole.consult.first', context),
   'label.consult.second': (_args, context) => roleLabel('workflowRole.consult.second', context),
+  'label.consult.third': (_args, context) => roleLabel('workflowRole.consult.third', context),
+  'label.consult.fourth': (_args, context) => roleLabel('workflowRole.consult.fourth', context),
   'label.consult.reviewer': (_args, context) => roleLabel('workflowRole.consult.reviewer', context),
   'label.consult.summary': (_args, context) => roleLabel('workflowRole.consult.summary', context),
   'status.consult.initial': (args, context) =>
     translate('workflowStatus.consultInitial', context, {
-      providers: formatNameList([arg(args, 0), arg(args, 1)], uiLocale(context)),
+      providers: formatNameList(
+        args.map((_, index) => arg(args, index)),
+        uiLocale(context),
+      ),
     }),
   'status.consult.reviewer': (_args, context) => providerStepStatus('🔍', 'workflowRole.consult.reviewer', context),
   'status.consult.summary': (_args, context) => providerStepStatus('🔍', 'workflowRole.consult.summary', context),

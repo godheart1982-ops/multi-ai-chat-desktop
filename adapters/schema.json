@@ -21,7 +21,7 @@
     "$schema": { "type": "string" },
     "schemaVersion": { "enum": [1, 2] },
     "adapterVersion": { "type": "integer", "minimum": 1 },
-    "provider": { "enum": ["chatgpt", "claude", "gemini", "grok", "meta", "kimi"] },
+    "provider": { "enum": ["chatgpt", "claude", "gemini", "grok", "meta", "kimi", "deepseek", "doubao"] },
     "displayName": { "type": "string", "minLength": 1 },
     "urls": {
       "type": "object",

@@ -1,4 +1,5 @@
 export { workflowGraphs } from './builtinGraphs';
+export { buildConsultGraph } from './consultGraph';
 export { brainstormGraph } from './brainstormGraph';
 export { codingGraph } from './codingGraph';
 export { consultGraph } from './consultGraph';

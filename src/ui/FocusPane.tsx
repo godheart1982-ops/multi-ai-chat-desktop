@@ -46,6 +46,7 @@ export function FocusPane({
   onTraceDetailOpenChange,
   onChipClick,
   providers = DEFAULT_FREE_TARGET_PROVIDERS,
+  providerRoleLabels,
   stageExpanded = false,
   onToggleStageExpanded,
 }: {
@@ -73,6 +74,7 @@ export function FocusPane({
   onTraceDetailOpenChange?: (open: boolean) => void;
   onChipClick?: (provider: AIProvider) => void;
   providers?: readonly AIProvider[];
+  providerRoleLabels?: Partial<Record<AIProvider, string>>;
   stageExpanded?: boolean;
   onToggleStageExpanded?: () => void;
 }) {
@@ -198,6 +200,7 @@ export function FocusPane({
           openingProvider={openingProvider}
           onChipClick={onChipClick}
           providers={providers}
+          providerRoleLabels={providerRoleLabels}
         />
       )}
     </aside>
@@ -515,6 +518,7 @@ function StatusStrip({
   openingProvider,
   onChipClick,
   providers,
+  providerRoleLabels,
 }: {
   centeredProvider?: AIProvider;
   scrollFocusedProvider?: AIProvider;
@@ -526,6 +530,7 @@ function StatusStrip({
   openingProvider?: AIProvider;
   onChipClick?: (provider: AIProvider) => void;
   providers: readonly AIProvider[];
+  providerRoleLabels?: Partial<Record<AIProvider, string>>;
 }) {
   const { t } = useI18n();
   return (
@@ -548,6 +553,7 @@ function StatusStrip({
             reconnectProvider={reconnectProvider}
             openingProvider={openingProvider}
             onChipClick={onChipClick}
+            roleLabel={providerRoleLabels?.[provider]}
           />
         ))}
       </div>
@@ -566,6 +572,7 @@ function StatusStripItem({
   reconnectProvider,
   openingProvider,
   onChipClick,
+  roleLabel,
 }: {
   provider: AIProvider;
   state: ProviderState;
@@ -577,11 +584,12 @@ function StatusStripItem({
   reconnectProvider: (provider: AIProvider) => Promise<void>;
   openingProvider?: AIProvider;
   onChipClick?: (provider: AIProvider) => void;
+  roleLabel?: string;
 }) {
   const { t } = useI18n();
   const status = chipState(state, presentation, t);
   const stuck = isStuckProvider(state);
-  const accessibleLabel = `${AI_PROVIDERS[provider].name}: ${status.label}${
+  const accessibleLabel = `${AI_PROVIDERS[provider].name}${roleLabel ? ` (${roleLabel})` : ''}: ${status.label}${
     stuck ? ` · ${t('provider.clickToRecover')}` : ''
   }${scrollFocused ? ` · ${t('provider.currentlyReading')}` : ''}`;
   const focusProvider = () => {
@@ -600,7 +608,7 @@ function StatusStripItem({
       ref={(el) => setPaneRef(provider, el)}
       aria-label={accessibleLabel}
       aria-pressed={centered}
-      title={stuck || scrollFocused ? accessibleLabel : undefined}
+      title={stuck || scrollFocused || roleLabel ? accessibleLabel : undefined}
       disabled={state.webview === 'creating' || openingProvider !== undefined}
       className={`ai-sister-provider-card relative min-w-0 rounded border px-2 py-1.5 text-left transition-colors disabled:cursor-wait disabled:opacity-70 ${
         centered
@@ -620,6 +628,11 @@ function StatusStripItem({
             <span className={`h-2 w-2 shrink-0 rounded-full ${status.dotClassName}`} aria-hidden="true" />
             <span className={`min-w-0 truncate text-[0.6875rem] ${status.className}`}>{openingProvider === provider ? t('connection.connecting') : status.label}</span>
           </span>
+          {roleLabel ? (
+            <span className="mt-1 block truncate rounded bg-sky-100/80 px-1 py-0.5 text-[0.625rem] font-medium leading-tight text-sky-800 dark:bg-sky-950/70 dark:text-sky-200">
+              {roleLabel}
+            </span>
+          ) : null}
         </span>
       </span>
     </button>

@@ -1,7 +1,7 @@
 // Portions adapted from teddashh/multi-ai-chat (MIT).
 // Extended for Multi-AI Chat Desktop per docs/SPEC.md v1.1.
 
-export type AIProvider = 'chatgpt' | 'claude' | 'gemini' | 'grok' | 'meta' | 'kimi';
+export type AIProvider = 'chatgpt' | 'claude' | 'gemini' | 'grok' | 'meta' | 'kimi' | 'deepseek' | 'doubao';
 
 // Snapshot schema compatibility alias.
 export type AIProviderV2 = AIProvider;
@@ -26,7 +26,9 @@ export interface DebateRoles {
 export interface ConsultRoles {
   first: AIProvider;
   second: AIProvider;
-  reviewer: AIProvider;
+  third?: AIProvider;
+  fourth?: AIProvider;
+  reviewer?: AIProvider;
   summary: AIProvider;
 }
 

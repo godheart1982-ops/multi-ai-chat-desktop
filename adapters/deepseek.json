@@ -1,0 +1,72 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "adapterVersion": 1,
+  "provider": "deepseek",
+  "displayName": "DeepSeek",
+  "urls": {
+    "app": "https://chat.deepseek.com/",
+    "login": "https://chat.deepseek.com/sign_in",
+    "match": [
+      "chat.deepseek.com/*"
+    ],
+    "ssoMatch": [
+      "open.weixin.qq.com/*"
+    ]
+  },
+  "inputSelectors": [
+    "textarea#chat-input",
+    "textarea.ds-scroll-area",
+    "textarea[placeholder*=\"DeepSeek\"]",
+    "textarea"
+  ],
+  "sendButtonSelectors": [
+    "div[role=\"button\"][aria-disabled=\"false\"].ds-icon-button",
+    "button[type=\"submit\"]",
+    "button[aria-label=\"Send\"]",
+    "button[aria-label=\"发送\"]"
+  ],
+  "responseSelectors": [
+    ".ds-markdown.ds-assistant-message-main-content",
+    ".ds-message > .ds-markdown",
+    ".ds-markdown--block:not(.ds-think-content .ds-markdown--block)",
+    ".ds-markdown"
+  ],
+  "loginDetectors": [
+    "textarea#chat-input",
+    "textarea.ds-scroll-area",
+    "textarea[placeholder*=\"DeepSeek\"]",
+    "textarea"
+  ],
+  "loggedOutDetectors": [
+    ".ds-sign-in-form-wrapper",
+    ".ds-auth-form-wrapper",
+    ".ds-sign-in-form__main",
+    "#wxLogin"
+  ],
+  "thinkingDetectors": [
+    "button[aria-label=\"Stop\"]",
+    "button[aria-label=\"停止生成\"]",
+    "div[role=\"button\"][aria-label=\"Stop\"]",
+    "div[role=\"button\"][aria-label=\"停止生成\"]",
+    ".ds-loading",
+    {
+      "selector": ".ds-think-content",
+      "textIncludes": "思考中"
+    }
+  ],
+  "stopButtonSelectors": [
+    "button[aria-label=\"Stop\"]",
+    "button[aria-label=\"停止生成\"]",
+    "div[role=\"button\"][aria-label=\"Stop\"]",
+    "div[role=\"button\"][aria-label=\"停止生成\"]"
+  ],
+  "inputStrategy": "default",
+  "sendStrategy": "enter",
+  "timing": {
+    "doneDelayMs": 4000,
+    "chunkDebounceMs": 600,
+    "statusIntervalMs": 10000,
+    "backupPollMs": 1500
+  }
+}

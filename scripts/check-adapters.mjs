@@ -27,8 +27,8 @@ const expected = {
     responseSelectors: ['[data-message-author-role="assistant"] .markdown', '[data-message-author-role="assistant"]', '[data-markdown-text-style="assistant-message"]:not([data-markdown-text-tone="tertiary"])'],
     loginDetectors: ['.ProseMirror[contenteditable="true"]', '#prompt-textarea', '[data-testid="send-button"]'],
     loggedOutDetectors: ['[data-testid="login-button"]', '[data-testid="signup-button"]', '[data-testid="login-form"]'],
-    thinkingDetectors: ['[data-testid="stop-button"]', 'button[aria-label="Stop generating"]', 'button[aria-label="Stop streaming"]', 'button[aria-label="Stop"]'],
-    stopButtonSelectors: ['[data-testid="stop-button"]', 'button[aria-label="Stop generating"]', 'button[aria-label="Stop streaming"]', 'button[aria-label="Stop"]'],
+    thinkingDetectors: ['[data-testid="stop-button"]', 'button[aria-label="Stop generating"]', 'button[aria-label="Stop streaming"]', 'button[aria-label="Stop"]', 'button[aria-label="停止生成"]', 'button[aria-label="停止串流"]'],
+    stopButtonSelectors: ['[data-testid="stop-button"]', 'button[aria-label="Stop generating"]', 'button[aria-label="Stop streaming"]', 'button[aria-label="Stop"]', 'button[aria-label="停止生成"]', 'button[aria-label="停止串流"]'],
   },
   claude: {
     schemaVersion: 1,
@@ -47,8 +47,8 @@ const expected = {
     responseSelectors: ['[data-cds="AssistantMessage"] [data-perf-reply-text]', '.font-claude-response', '[data-is-streaming] .font-claude-response', '.font-claude-message'],
     loginDetectors: ['.ProseMirror[contenteditable="true"]', '[contenteditable="true"].ProseMirror'],
     loggedOutDetectors: ['input[type="email"]', 'input[autocomplete="email"]'],
-    thinkingDetectors: ['[data-is-streaming="true"]', 'button[aria-label="Stop Response"]', 'button[aria-label="Stop response"]', 'button[aria-label="Stop"]'],
-    stopButtonSelectors: ['button[aria-label="Stop Response"]', 'button[aria-label="Stop response"]', 'button[aria-label="Stop"]'],
+    thinkingDetectors: ['[data-is-streaming="true"]', 'button[aria-label="Stop Response"]', 'button[aria-label="Stop response"]', 'button[aria-label="Stop"]', 'button[aria-label="停止回复"]', 'button[aria-label="停止回覆"]', 'button[aria-label="停止生成"]'],
+    stopButtonSelectors: ['button[aria-label="Stop Response"]', 'button[aria-label="Stop response"]', 'button[aria-label="Stop"]', 'button[aria-label="停止回复"]', 'button[aria-label="停止回覆"]', 'button[aria-label="停止生成"]'],
   },
   gemini: {
     schemaVersion: 1,
@@ -67,8 +67,8 @@ const expected = {
     responseSelectors: ['.model-response-text .markdown', '.model-response-text', 'model-response .markdown', 'model-response message-content', '.response-content .markdown', '.message-content[data-message-id]'],
     loginDetectors: ['.ql-editor[contenteditable="true"]', 'rich-textarea [contenteditable="true"]', 'div[contenteditable="true"][aria-label="Enter a prompt here"]'],
     loggedOutDetectors: [],
-    thinkingDetectors: ['.loading-indicator', '.thinking-indicator', 'mat-progress-bar', 'button[aria-label="Stop response"]', 'button[aria-label="Stop"]', 'button[aria-label="停止回應"]', '.response-streaming', '[data-test-id="response-loading"]'],
-    stopButtonSelectors: ['button[aria-label="Stop response"]', 'button[aria-label="Stop"]', 'button[aria-label="停止回應"]'],
+    thinkingDetectors: ['.loading-indicator', '.thinking-indicator', 'mat-progress-bar', 'button[aria-label="Stop response"]', 'button[aria-label="Stop"]', 'button[aria-label="停止回應"]', 'button[aria-label="停止回复"]', 'button[aria-label="停止生成"]', '.response-streaming', '[data-test-id="response-loading"]'],
+    stopButtonSelectors: ['button[aria-label="Stop response"]', 'button[aria-label="Stop"]', 'button[aria-label="停止回應"]', 'button[aria-label="停止回复"]', 'button[aria-label="停止生成"]'],
   },
   grok: {
     schemaVersion: 2,
@@ -87,8 +87,8 @@ const expected = {
     responseSelectors: ['[data-testid="assistant-message"] .response-content-markdown', '[data-testid="assistant-message"]', '.response-content-markdown', '.message-bubble.assistant'],
     loginDetectors: ['[data-testid="chat-input"] .ProseMirror[contenteditable="true"]', '.ProseMirror[contenteditable="true"]', '[data-testid="chat-submit"]'],
     loggedOutDetectors: [{ selector: 'button', textIncludes: 'Sign in' }, { selector: 'button', textIncludes: 'Sign up' }, { selector: 'button', textIncludes: 'Log in' }, { selector: 'button', textIncludes: '登入' }, { selector: 'button', textIncludes: '註冊' }, { selector: 'button', textIncludes: '登录' }, { selector: 'button', textIncludes: '注册' }, { selector: 'button', textIncludes: 'ログイン' }, { selector: 'button', textIncludes: '登録' }, { selector: 'button', textIncludes: 'Anmelden' }, { selector: 'button', textIncludes: 'Registrieren' }, '[data-testid="anon-paywall-sign-up-card"]', 'a[href^="/sign-in"]', 'a[href^="/sign-up"]'],
-    thinkingDetectors: ['button[data-testid="chat-stop"]', 'button[aria-label="Stop"]', 'button[aria-label="Stop generating"]', 'button[aria-label="Stop response"]', '[data-streaming="true"]', { selector: '.thinking-container', textIncludes: 'Thinking', textExcludes: 'Thought for' }],
-    stopButtonSelectors: ['button[data-testid="chat-stop"]', 'button[aria-label="Stop"]', 'button[aria-label="Stop generating"]', 'button[aria-label="Stop response"]'],
+    thinkingDetectors: ['button[data-testid="chat-stop"]', 'button[aria-label="Stop"]', 'button[aria-label="Stop generating"]', 'button[aria-label="Stop response"]', 'button[aria-label="停止"]', 'button[aria-label="停止生成"]', 'button[aria-label="停止回应"]', 'button[aria-label="停止回應"]', '[data-streaming="true"]', { selector: '.thinking-container', textIncludes: 'Thinking', textExcludes: 'Thought for' }, { selector: '.thinking-container', textIncludes: '思考', textExcludes: '思考了' }],
+    stopButtonSelectors: ['button[data-testid="chat-stop"]', 'button[aria-label="Stop"]', 'button[aria-label="Stop generating"]', 'button[aria-label="Stop response"]', 'button[aria-label="停止"]', 'button[aria-label="停止生成"]', 'button[aria-label="停止回应"]', 'button[aria-label="停止回應"]'],
   },
   meta: {
     schemaVersion: 1,
@@ -132,14 +132,34 @@ const expected = {
       '[inert] textarea[data-ecto-composer-prehydration-input]',
       '[data-testid="login-button"]',
     ],
-    thinkingDetectors: ['[data-testid="composer-stop-button"]', 'button[aria-label="Stop"]'],
-    stopButtonSelectors: ['[data-testid="composer-stop-button"]', 'button[aria-label="Stop"]'],
+    thinkingDetectors: ['[data-testid="composer-stop-button"]', 'button[aria-label="Stop"]', 'button[aria-label="停止"]', 'button[aria-label="停止生成"]'],
+    stopButtonSelectors: ['[data-testid="composer-stop-button"]', 'button[aria-label="Stop"]', 'button[aria-label="停止"]', 'button[aria-label="停止生成"]'],
   },
 };
 
 const kimi = JSON.parse(await readFile(path.join(adapterDir, 'kimi.json'), 'utf8'));
 if (!validate(kimi) || kimi.provider !== 'kimi' || kimi.urls.app !== 'https://www.kimi.com/' || kimi.urls.ssoMatch.length !== 0) {
   throw new Error('Invalid Kimi adapter or URL scope');
+}
+
+const deepseek = JSON.parse(await readFile(path.join(adapterDir, 'deepseek.json'), 'utf8'));
+if (
+  !validate(deepseek) ||
+  deepseek.provider !== 'deepseek' ||
+  deepseek.urls.app !== 'https://chat.deepseek.com/' ||
+  deepseek.urls.login !== 'https://chat.deepseek.com/sign_in'
+) {
+  throw new Error('Invalid DeepSeek adapter or URL scope');
+}
+
+const doubao = JSON.parse(await readFile(path.join(adapterDir, 'doubao.json'), 'utf8'));
+if (
+  !validate(doubao) ||
+  doubao.provider !== 'doubao' ||
+  doubao.urls.app !== 'https://www.doubao.com/chat/' ||
+  doubao.urls.login !== 'https://www.doubao.com/chat/'
+) {
+  throw new Error('Invalid Doubao adapter or URL scope');
 }
 
 const assertEqual = (actual, expectedValue, label) => {
@@ -210,12 +230,12 @@ assertEqual(
 );
 assertEqual(
   metaAdapter.thinkingDetectors,
-  ['[data-testid="composer-stop-button"]', 'button[aria-label="Stop"]'],
+  ['[data-testid="composer-stop-button"]', 'button[aria-label="Stop"]', 'button[aria-label="停止"]', 'button[aria-label="停止生成"]'],
   'meta.initialSeed.thinkingDetectors',
 );
 assertEqual(
   metaAdapter.stopButtonSelectors,
-  ['[data-testid="composer-stop-button"]', 'button[aria-label="Stop"]'],
+  ['[data-testid="composer-stop-button"]', 'button[aria-label="Stop"]', 'button[aria-label="停止"]', 'button[aria-label="停止生成"]'],
   'meta.initialSeed.stopButtonSelectors',
 );
 assertEqual(

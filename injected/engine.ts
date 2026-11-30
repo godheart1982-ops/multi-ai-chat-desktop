@@ -493,7 +493,13 @@ class InactiveSendOperationError extends Error {
     if (activeAdapter.provider === 'grok') {
       return queryLastVisible([...GROK_LIVE_TEXTAREA_SELECTORS, ...activeAdapter.inputSelectors]);
     }
-    if (activeAdapter.provider === 'chatgpt' || activeAdapter.provider === 'meta' || activeAdapter.provider === 'kimi') {
+    if (
+      activeAdapter.provider === 'chatgpt' ||
+      activeAdapter.provider === 'meta' ||
+      activeAdapter.provider === 'kimi' ||
+      activeAdapter.provider === 'deepseek' ||
+      activeAdapter.provider === 'doubao'
+    ) {
       return queryFirstUsable(activeAdapter.inputSelectors);
     }
     return queryFirst(activeAdapter.inputSelectors);
@@ -561,7 +567,7 @@ class InactiveSendOperationError extends Error {
       login = 'logged_in';
     } else if (adapter.provider === 'gemini' && location.hostname === 'gemini.google.com') {
       login = 'blocked';
-    } else if (adapter.provider === 'kimi') {
+    } else if (adapter.provider === 'kimi' || adapter.provider === 'deepseek' || adapter.provider === 'doubao') {
       login = 'unknown';
     }
     bridge.emit({
@@ -654,9 +660,22 @@ class InactiveSendOperationError extends Error {
       doneWithError('adapter not installed', providerHint, sendOperation);
       return undefined;
     }
-    if (activeAdapter.provider === 'kimi' && hasDetector(activeAdapter.loggedOutDetectors)) {
+    if (
+      (activeAdapter.provider === 'kimi' ||
+        activeAdapter.provider === 'deepseek' ||
+        activeAdapter.provider === 'doubao') &&
+      hasDetector(activeAdapter.loggedOutDetectors)
+    ) {
       reportStatus();
-      if (challengeErrorAsDone) doneWithError('Kimi login is required', 'kimi', sendOperation);
+      const loginRequiredLabel =
+        activeAdapter.provider === 'kimi'
+          ? 'Kimi'
+          : activeAdapter.provider === 'deepseek'
+            ? 'DeepSeek'
+            : '豆包';
+      if (challengeErrorAsDone) {
+        doneWithError(`${loginRequiredLabel} login is required`, activeAdapter.provider, sendOperation);
+      }
       return undefined;
     }
     const input = await retryLookup(() => queryInput(activeAdapter), {
@@ -1059,7 +1078,7 @@ class InactiveSendOperationError extends Error {
     sendOperation: number,
     allowComposerRestore: boolean,
   ): Promise<Element | null> {
-    if (!['chatgpt', 'grok', 'meta', 'kimi'].includes(activeAdapter.provider)) return stagedInput;
+    if (!['chatgpt', 'grok', 'meta', 'kimi', 'deepseek', 'doubao'].includes(activeAdapter.provider)) return stagedInput;
     const provider = activeAdapter.provider;
     const liveInput = await retryLookup(() => queryInput(activeAdapter), {
       intervalMs: SELECTOR_RETRY_INTERVAL_MS,
@@ -1276,6 +1295,23 @@ class InactiveSendOperationError extends Error {
     return getLatestResponseCandidate()?.text ?? null;
   }
 
+  const PROVIDER_PLACEHOLDER_LABELS: Record<AIProvider, readonly string[]> = {
+    chatgpt: ['chatgpt'],
+    claude: ['claude'],
+    gemini: ['gemini'],
+    grok: ['grok'],
+    meta: ['meta ai', 'meta'],
+    kimi: ['kimi'],
+    deepseek: ['deepseek'],
+    doubao: ['豆包', 'doubao'],
+  };
+  const NO_RESPONSE_IDLE_TIMEOUT_MS = 90_000;
+
+  function isProviderPlaceholderOnlyText(provider: AIProvider, text: string): boolean {
+    const normalized = text.trim().toLowerCase();
+    return PROVIDER_PLACEHOLDER_LABELS[provider].includes(normalized);
+  }
+
   function getLatestResponseCandidate(): ResponseCandidate | null {
     if (!adapter) return null;
     noteChatGptResponseGeneration();
@@ -1292,7 +1328,9 @@ class InactiveSendOperationError extends Error {
       if (isUserMessageElement(response)) continue;
       const text = extractResponseText(response);
       if (!chatGptAnchor && waitingForResponse && text && !responseTextIsBeyondBaseline(text, responseEls)) continue;
-      if (text && !isLikelyPromptEcho(text, pendingPromptText)) return { element: response, text };
+      if (text && !isLikelyPromptEcho(text, pendingPromptText) && !isProviderPlaceholderOnlyText(adapter.provider, text)) {
+        return { element: response, text };
+      }
     }
     return null;
   }
@@ -1901,8 +1939,23 @@ class InactiveSendOperationError extends Error {
         return;
       }
       recordGrokGenerationActivity();
+      const thinking = isThinking();
+      if (thinking) {
+        lastCompletionActivityAt = Date.now();
+      }
       const currentText = getLatestResponseText();
-      if (!currentText || currentText === lastResponseText) return;
+      if (!currentText || currentText === lastResponseText) {
+        if (
+          adapter &&
+          !lastResponseText &&
+          !thinking &&
+          lastCompletionActivityAt > 0 &&
+          Date.now() - lastCompletionActivityAt >= NO_RESPONSE_IDLE_TIMEOUT_MS
+        ) {
+          doneWithError(`${adapter.provider} produced no response within 90s`, adapter.provider, activeSendOperation);
+        }
+        return;
+      }
       clearFinishResponseTimeout();
       lastResponseText = currentText;
       lastCompletionActivityAt = Date.now();

@@ -70,26 +70,21 @@ function harness(initial: AppSettings) {
 }
 
 describe('SettingsModal provider selection save ordering', () => {
-  it('saves only after four providers are selected', async () => {
+  it('allows enabling more than four providers and disables save only when none are selected', async () => {
     vi.stubGlobal('window', { setTimeout: vi.fn(), clearTimeout: vi.fn() });
     const write = vi.spyOn(host.settings, 'set').mockResolvedValue(undefined);
     const ui = harness(defaultSettings());
     const checkbox = (provider: AIProvider) =>
       control(ui.render(), (element) => element.type === 'input' && element.props.value === provider)!.props;
     const save = () => control(ui.render(), (element) => element.type === 'button' && element.props.children === t('settings.save', 'en'))!.props;
-    expect(checkbox('kimi').disabled).toBe(true);
-    checkbox('grok').onChange!({ target: { value: 'grok' } });
-    checkbox('gemini').onChange!({ target: { value: 'gemini' } });
-    expect(save().disabled).toBe(true);
+    expect(checkbox('kimi').disabled).toBe(false);
+    expect(checkbox('deepseek').disabled).toBe(false);
     checkbox('kimi').onChange!({ target: { value: 'kimi' } });
-    checkbox('meta').onChange!({ target: { value: 'meta' } });
+    checkbox('deepseek').onChange!({ target: { value: 'deepseek' } });
     expect(save().disabled).toBe(false);
     save().onClick!();
     await vi.waitFor(() => expect(write).toHaveBeenCalledWith(expect.objectContaining({
-      activeProviders: ['chatgpt', 'claude', 'kimi', 'meta'],
-      modeRoles: expect.objectContaining({
-        debate: expect.objectContaining({ judge: 'meta', summary: 'kimi' }),
-      }),
+      activeProviders: ['chatgpt', 'claude', 'gemini', 'grok', 'kimi', 'deepseek'],
     })));
   });
 

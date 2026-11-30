@@ -1,5 +1,5 @@
 import type { AIProvider } from '../../shared/types';
-import { ACTIVE_PROVIDER_COUNT, ALL_AI_PROVIDERS, DEFAULT_FREE_TARGET_PROVIDERS } from '../../shared/constants';
+import { ALL_AI_PROVIDERS, DEFAULT_FREE_TARGET_PROVIDERS, MIN_ACTIVE_PROVIDERS } from '../../shared/constants';
 import { DEFAULT_COLUMN_WIDTHS, type ColumnWidths, clampColumnWidths } from './dockLayout';
 import { DEFAULT_FOCUS_PANE_WIDTH, clampFocusPaneWidth } from './focusLayout';
 import {
@@ -56,9 +56,9 @@ export function activeProvidersForStandby(value: unknown, useKimi = false): AIPr
 }
 
 function normalizeActiveProviders(value: unknown, standbyProvider: unknown, useKimi: boolean): AIProvider[] {
-  if (Array.isArray(value) && value.length === ACTIVE_PROVIDER_COUNT) {
+  if (Array.isArray(value) && value.length >= MIN_ACTIVE_PROVIDERS && value.length <= ALL_AI_PROVIDERS.length) {
     const providers = providerList(value);
-    if (new Set(providers).size === ACTIVE_PROVIDER_COUNT) return providers;
+    if (providers.length === value.length && new Set(providers).size === value.length) return providers;
   }
   return activeProvidersForStandby(standbyProvider, useKimi);
 }

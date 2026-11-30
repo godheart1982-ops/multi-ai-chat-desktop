@@ -164,6 +164,8 @@ function classifyPageContext(provider: string, path: string): ReportDigest['page
   const newSessionPaths: Record<string, string[]> = {
     chatgpt: ['/', '/new'],
     kimi: ['/'],
+    deepseek: ['/'],
+    doubao: ['/chat'],
     claude: ['/new'],
     gemini: ['/app'],
     grok: ['/'],
@@ -172,6 +174,8 @@ function classifyPageContext(provider: string, path: string): ReportDigest['page
   const conversationPrefixes: Record<string, string[]> = {
     chatgpt: ['/c/', '/g/'],
     kimi: ['/chat/'],
+    deepseek: ['/a/chat/s/'],
+    doubao: ['/chat/'],
     claude: ['/chat/'],
     gemini: ['/app/'],
     grok: ['/c/'],

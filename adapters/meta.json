@@ -36,8 +36,8 @@
     "button[aria-label=\"Send\"]"
   ],
   "loggedOutDetectors": ["[inert] input[aria-label=\"Ask Meta AI\"]", "[inert] textarea[data-ecto-composer-prehydration-input]", "[data-testid=\"login-button\"]"],
-  "thinkingDetectors": ["[data-testid=\"composer-stop-button\"]", "button[aria-label=\"Stop\"]"],
-  "stopButtonSelectors": ["[data-testid=\"composer-stop-button\"]", "button[aria-label=\"Stop\"]"],
+  "thinkingDetectors": ["[data-testid=\"composer-stop-button\"]", "button[aria-label=\"Stop\"]", "button[aria-label=\"停止\"]", "button[aria-label=\"停止生成\"]"],
+  "stopButtonSelectors": ["[data-testid=\"composer-stop-button\"]", "button[aria-label=\"Stop\"]", "button[aria-label=\"停止\"]", "button[aria-label=\"停止生成\"]"],
   "inputStrategy": "default",
   "sendStrategy": "click",
   "timing": { "doneDelayMs": 5000, "chunkDebounceMs": 600, "statusIntervalMs": 10000, "backupPollMs": 3000 }

@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AI_PROVIDERS, CHAT_MODES, DEFAULT_FREE_TARGET_PROVIDERS } from '../shared/constants';
-import type { AIProvider, BridgeMessage, ChatMode, ProviderState, WorkflowPresetId } from '../shared/types';
+import { providerRoleLabelsForMode } from './ui/modeRoleAssignment';
+import type { AIProvider, BridgeMessage, ChatMode, ConsultRoles, ProviderState, WorkflowPresetId } from '../shared/types';
 import { startBridgePull, resetProviderBootState } from './bridge/pull';
 import { isRenderableResponseMessage } from './bridge/render';
 import { publishBridgeMessage } from './bridge/bus';
@@ -89,7 +90,7 @@ import {
   type PresentationCommandHost,
   waitForPresentationTargetBounds,
 } from './ui/presentationCommands';
-import { preflightGraph, workflowGraphs } from './workflow/graph';
+import { buildConsultGraph, preflightGraph, workflowGraphs } from './workflow/graph';
 import { defaultRolesForPreset, presetForId } from './ui/presetCatalogData';
 import { buildPreflightDialogModel } from './ui/preflightModel';
 import { preflightFromResult, type PreflightSubject } from './ui/preflightFromResult';
@@ -655,12 +656,22 @@ export default function App() {
       .then((value) => {
         if (disposed) return;
         const loaded = normalizeSettings(value);
-        settingsRef.current = loaded;
-        setAppSettings(loaded);
-        setLanguage(loaded.language);
-        setFocusPaneWidth(loaded.focusPaneWidth);
-        setPresentation(loaded.presentation);
-        pendingRestore.current = new Set(restorableOpenProviders(loaded.openProviders, loaded.presentation));
+        // Ensure every enabled provider is restorable on startup even if an older settings.json
+        // still had a stale "chip" presentation from before it was enabled.
+        const hydratedPresentation = { ...loaded.presentation };
+        for (const provider of loaded.activeProviders) {
+          if (hydratedPresentation[provider] === 'chip') {
+            hydratedPresentation[provider] = 'side';
+          }
+        }
+        const hydrated = { ...loaded, presentation: hydratedPresentation };
+        settingsRef.current = hydrated;
+        presentationRef.current = hydrated.presentation;
+        setAppSettings(hydrated);
+        setLanguage(hydrated.language);
+        setFocusPaneWidth(hydrated.focusPaneWidth);
+        setPresentation(hydrated.presentation);
+        pendingRestore.current = new Set(restorableOpenProviders(hydrated.activeProviders, hydrated.presentation));
         setInitialRestoreComplete(pendingRestore.current.size === 0);
       })
       .catch(() => {
@@ -1546,6 +1557,13 @@ export default function App() {
           undefined,
           undefined,
           () => providerSessionResetAttemptRef.current !== resetAttempt,
+          (pending) => {
+            for (const provider of pending) {
+              void host.provider
+                .eval(provider, "window.__MAC_BRIDGE__ && window.__MAC_BRIDGE__.dispatch({ v: 1, action: 'CHECK_STATUS' })")
+                .catch(() => undefined);
+            }
+          },
         );
         if (providerSessionResetAttemptRef.current !== resetAttempt) return false;
         setWorkflowStatus('');
@@ -1569,7 +1587,13 @@ export default function App() {
       }
     }
 
-    const serialGraph = brainstorm ? workflowGraphs.brainstorm : serialMode ? workflowGraphs[serialMode] : undefined;
+    const serialGraph = brainstorm
+      ? workflowGraphs.brainstorm
+      : serialMode === 'consult'
+        ? buildConsultGraph(workflowRoles as ConsultRoles | undefined)
+        : serialMode
+          ? workflowGraphs[serialMode]
+          : undefined;
     if (serialGraph) {
       try {
         const result = await preflightGraph(
@@ -1659,9 +1683,11 @@ export default function App() {
     setReplayDrawerOpen(false);
     setTargetSelection({ targets: [...activeProviders], defaultsInitialized: true, userTouched: false });
     activeResponses.current.clear();
-    pendingProviderResetRef.current = new Set(
-      activeProviders.filter((provider) => statesRef.current[provider].webview === 'loaded'),
-    );
+    if (messages.length > 0) {
+      pendingProviderResetRef.current = new Set(
+        activeProviders.filter((provider) => statesRef.current[provider].webview === 'loaded'),
+      );
+    }
   }, [activeProviders, activeSessionId, isProcessing, messages, mode, presetId, sessions]);
 
   const selectConversationSession = useCallback(
@@ -1857,6 +1883,12 @@ export default function App() {
     setLanguage(settings.language);
     setFocusPaneWidth(settings.focusPaneWidth);
     setPresentation(settings.presentation);
+    const added = nextActive.filter((provider) => !previousActive.includes(provider));
+    for (const provider of added) {
+      if (statesRef.current[provider].webview === 'none') {
+        void restoreProvider(provider);
+      }
+    }
   };
 
   const selectPreset = useCallback(
@@ -1993,6 +2025,7 @@ export default function App() {
             </section>
             <FocusPane
               providers={activeProviders}
+              providerRoleLabels={providerRoleLabelsForMode(mode, presetId, appSettings.modeRoles, translate)}
               centeredProvider={centeredProvider}
               scrollFocusedProvider={scrollFocusedProvider}
               states={states}

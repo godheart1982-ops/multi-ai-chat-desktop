@@ -2,13 +2,13 @@
 
 [简体中文](./README.md) · **繁體中文** · [English](./README.en.md) · [日本語](./README.ja.md) · [Deutsch](./README.de.md)
 
-只問一次，讓四個已登入的 AI 網頁工作階段互相回答、審查與質疑，再一起收斂結果。**可在設定中從 ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi 任選四家。** Multi-AI Chat Desktop 是以 Tauri 2 打造的多 AI 工作流程工具。
+只問一次，讓四個已登入的 AI 網頁工作階段互相回答、審查與質疑，再一起收斂結果。**可在設定中從 ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包 任選四家。** Multi-AI Chat Desktop 是以 Tauri 2 打造的多 AI 工作流程工具。
 
 [**前往官方網站 →**](https://ted-h-com.github.io/multi-ai-chat-desktop/?lang=zh-TW) · [下載 v1.9.8](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8) · [所有版本](https://github.com/TED-H-com/multi-ai-chat-desktop/releases) · MIT · 不需 API Key · 無分析追蹤
 
 > 本 app 會自動操作你原本就在使用的 provider 網頁。第三方介面改版可能暫時使 adapter 失效，自動化使用也可能受各服務條款約束。請只使用你有權使用的帳號與內容；本 app 不會繞過登入、訂閱、年齡、用量或安全驗證。
 
-> 本分支新增 Kimi 網頁端、六選四、簡體中文，以及 Kimi、Grok 和 ChatGPT 相容性修正。詳見[本分支近期更新](./README.md#近期更新)。下方的 v1.9.8 安裝檔來自上游。
+> 本分支新增 Kimi、DeepSeek、豆包網頁端、八選四、可配置多方諮詢（2～4 位並行初答與可選審查）、簡體中文，以及相容性修正。詳見[本分支近期更新](./README.md#近期更新)。下方的 v1.9.8 安裝檔來自上游。
 
 ## 先安裝
 

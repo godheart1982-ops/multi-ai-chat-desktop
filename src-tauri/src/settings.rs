@@ -21,7 +21,7 @@ const SETTINGS_NORMALIZATION_CONTAINER_WIDTH: f64 = 1400.0;
 const DEFAULT_SNAPSHOT_REDACTION_TIER: &str = "metadata-only";
 const SNAPSHOT_REDACTION_TIERS: &[&str] = &["metadata-only", "hashes", "prompt-text", "full-local"];
 const LEGACY_PROVIDERS: &[&str] = &["chatgpt", "claude", "gemini", "grok", "meta"];
-const ACTIVE_PROVIDER_COUNT: usize = 4;
+const MIN_ACTIVE_PROVIDERS: usize = 1;
 const DEFAULT_STANDBY_PROVIDER: &str = "meta";
 const PRESENTATION_STATES: &[&str] = &["chip", "side", "center"];
 
@@ -157,7 +157,7 @@ fn number_value(value: f64) -> Value {
 
 fn active_providers_for_settings(settings: &Value) -> Vec<&'static str> {
     if let Some(items) = settings.get("activeProviders").and_then(Value::as_array) {
-        let mut active = Vec::with_capacity(ACTIVE_PROVIDER_COUNT);
+        let mut active = Vec::with_capacity(items.len());
         for item in items {
             let provider =
                 crate::adapters::bundled_provider_ids().find(|id| Some(*id) == item.as_str());
@@ -165,7 +165,7 @@ fn active_providers_for_settings(settings: &Value) -> Vec<&'static str> {
                 active.push(provider);
             }
         }
-        if active.len() == ACTIVE_PROVIDER_COUNT && items.len() == ACTIVE_PROVIDER_COUNT {
+        if active.len() >= MIN_ACTIVE_PROVIDERS && active.len() == items.len() {
             return active;
         }
     }
@@ -583,7 +583,9 @@ mod tests {
                     "gemini": "side",
                     "grok": "side",
                     "meta": "chip",
-                    "kimi": "chip"
+                    "kimi": "chip",
+                    "deepseek": "chip",
+                    "doubao": "chip"
                 }
             })
         );
@@ -612,7 +614,9 @@ mod tests {
                     "gemini": "side",
                     "grok": "side",
                     "meta": "chip",
-                    "kimi": "chip"
+                    "kimi": "chip",
+                    "deepseek": "chip",
+                    "doubao": "chip"
                 }
             })
         );
@@ -642,7 +646,9 @@ mod tests {
                     "gemini": "side",
                     "grok": "side",
                     "meta": "chip",
-                    "kimi": "chip"
+                    "kimi": "chip",
+                    "deepseek": "chip",
+                    "doubao": "chip"
                 }
             })
         );

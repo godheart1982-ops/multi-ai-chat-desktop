@@ -3,11 +3,13 @@ import type { AIProvider, BridgeMessage, ProviderState } from '../../shared/type
 import {
   AI_PROVIDERS,
   BRAINSTORM_ROUND_COUNT,
+  CONSULT_SEGMENT_MAX_CHARS,
   DEFAULT_CODING_ROLES,
   DEFAULT_CONSULT_ROLES,
   DEFAULT_DEBATE_ROLES,
   DEFAULT_ROUNDTABLE_ROLES,
   PROMPTS,
+  truncateConsultSegment,
 } from '../../shared/constants';
 import { onBridgeMessage, publishBridgeMessage, resetBusForTests } from '../bridge/bus';
 import { resetBridgePullForTests } from '../bridge/pull';
@@ -15,6 +17,7 @@ import { host } from '../host';
 import { resetCancelState } from '../workflow/cancel';
 import {
   brainstormGraph,
+  buildConsultGraph,
   codingGraph,
   consultGraph,
   debateGraph,
@@ -412,5 +415,72 @@ describe('workflow graph foundation', () => {
     fanoutNode.template.checkpoint = { policy: 'draft-confirm' };
     const fanoutErrors = validateGraph(fanout);
     expect(fanoutErrors.some((error) => error.code === 'invalid-checkpoint' && error.path === 'nodes.fanout.template.checkpoint')).toBe(true);
+  });
+
+  it('builds and executes a 4-responder consult graph with Strategy C guidance and truncation', async () => {
+    const roles = {
+      first: 'chatgpt' as const,
+      second: 'grok' as const,
+      third: 'claude' as const,
+      fourth: 'gemini' as const,
+      reviewer: 'claude' as const,
+      summary: 'gemini' as const,
+    };
+    const graph = buildConsultGraph(roles);
+    expect(validateGraph(graph)).toEqual([]);
+
+    const preflightOk = await preflightGraph(graph, roles);
+    expect(preflightOk.ok).toBe(true);
+
+    const duplicatePreflight = await preflightGraph(graph, { ...roles, fourth: 'chatgpt' });
+    expect(duplicatePreflight.ok).toBe(false);
+    expect(duplicatePreflight.aliased).toEqual(['chatgpt']);
+
+    const sentPrompts: Array<{ provider: AIProvider; prompt: string }> = [];
+    const hugeReply = `${'A'.repeat(5500)}${'M'.repeat(4000)}${'Z'.repeat(1500)}`;
+    vi.mocked(host.provider.send).mockImplementation(async (provider, prompt) => {
+      sentPrompts.push({ provider, prompt });
+      const reply = sentPrompts.length === 1 ? hugeReply : `reply-${sentPrompts.length}`;
+      queueMicrotask(() => publishBridgeMessage(done(provider, reply)));
+    });
+
+    await executeGraph(graph, { text: 'Compare architectures', roles });
+
+    expect(sentPrompts).toHaveLength(6);
+    // Initial 4 prompts include relaxed length guidance for >= 3 responders
+    for (const entry of sentPrompts.slice(0, 4)) {
+      expect(entry.prompt).toContain('800-1500');
+    }
+    // Reviewer prompt fits within the 9,000-char dynamic budget instead of sending an 11,000-char blob
+    expect(sentPrompts[4].prompt).toContain('共省略');
+    expect(sentPrompts[4].prompt.length).toBeLessThan(9500);
+    // Summary receives all 4 initial + reviewer
+    expect(sentPrompts[5].prompt).toContain('以上 5 份內容');
+    expect(truncateConsultSegment('short').length).toBe(5);
+    expect(truncateConsultSegment('x'.repeat(CONSULT_SEGMENT_MAX_CHARS + 500))).toContain('共省略');
+  });
+
+  it('builds and executes a 3-responder consult graph without reviewer', async () => {
+    const roles = {
+      first: 'chatgpt' as const,
+      second: 'grok' as const,
+      third: 'claude' as const,
+      summary: 'gemini' as const,
+    };
+    const graph = buildConsultGraph(roles);
+    expect(validateGraph(graph)).toEqual([]);
+    expect(graph.nodes.reviewer).toBeUndefined();
+
+    const sentPrompts: Array<{ provider: AIProvider; prompt: string }> = [];
+    vi.mocked(host.provider.send).mockImplementation(async (provider, prompt) => {
+      sentPrompts.push({ provider, prompt });
+      queueMicrotask(() => publishBridgeMessage(done(provider, `ok-${sentPrompts.length}`)));
+    });
+
+    await executeGraph(graph, { text: 'Quick check', roles });
+
+    expect(sentPrompts).toHaveLength(4);
+    expect(sentPrompts[3].provider).toBe('gemini');
+    expect(sentPrompts[3].prompt).toContain('以上 3 份內容');
   });
 });

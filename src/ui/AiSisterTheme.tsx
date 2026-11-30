@@ -32,6 +32,8 @@ const PROVIDER_ACCENTS: Record<AIProvider, ProviderAccent> = {
   grok: { solid: '#8b5cf6', shadow: 'rgba(139, 92, 246, 0.5)' },
   meta: META_ACCENT,
   kimi: { solid: '#777bf5', shadow: 'rgba(119, 123, 245, 0.48)' },
+  deepseek: { solid: '#4d6bfe', shadow: 'rgba(77, 107, 254, 0.48)' },
+  doubao: { solid: '#3278ff', shadow: 'rgba(50, 120, 255, 0.48)' },
 };
 
 export type AiSisterAvatarSize = 'xs' | 'sm' | 'md' | 'lg';

@@ -1053,7 +1053,12 @@ fn recheck_grok_native_title(
             webview2_com::take_pwstr(title)
         };
         if let Ok(script) = cached_grok_bridge_script() {
-            handle_grok_document_title(&target, &app, &provider, &title, script, document_epoch);
+            // Never call webview.url() synchronously inside with_webview() on Windows:
+            // with_webview runs on the UI main thread, while webview.url() blocks waiting
+            // for the UI main thread event loop to respond (self-deadlock).
+            tauri::async_runtime::spawn(async move {
+                handle_grok_document_title(&target, &app, &provider, &title, script, document_epoch);
+            });
         }
     });
 }
@@ -1200,25 +1205,38 @@ pub async fn provider_open(
     } else {
         builder
     };
+    let (title_tx, mut title_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let title_worker_app = title_app.clone();
+    let title_worker_provider = title_provider.clone();
+    let title_worker_grok_script = title_delayed_grok_script.clone();
+    tauri::async_runtime::spawn(async move {
+        while let Some(title) = title_rx.recv().await {
+            handle_provider_document_title(&title_worker_app, &title_worker_provider, &title);
+            let Some(script) = title_worker_grok_script.as_deref() else {
+                continue;
+            };
+            if let Some(webview) =
+                title_worker_app.get_webview(&provider_label(&title_worker_provider))
+            {
+                handle_grok_document_title(
+                    &webview,
+                    &title_worker_app,
+                    &title_worker_provider,
+                    &title,
+                    script,
+                    current_grok_document_epoch(&title_worker_provider),
+                );
+            }
+        }
+    });
     // Every provider is parked offscreen outside its active pane. Preserve the shipped liveness
     // tuning so provider timers and renderers keep running while hidden.
     let builder = builder
         .data_directory(profile_dir)
         .background_throttling(BackgroundThrottlingPolicy::Disabled)
         .additional_browser_args(PROVIDER_BROWSER_ARGS)
-        .on_document_title_changed(move |webview, title| {
-            handle_provider_document_title(&title_app, &title_provider, &title);
-            let Some(script) = title_delayed_grok_script.as_deref() else {
-                return;
-            };
-            handle_grok_document_title(
-                &webview,
-                &title_app,
-                &title_provider,
-                &title,
-                script,
-                current_grok_document_epoch(&title_provider),
-            );
+        .on_document_title_changed(move |_webview, title| {
+            let _ = title_tx.send(title);
         })
         .on_page_load(move |webview, payload| match payload.event() {
             PageLoadEvent::Started => {
@@ -1702,9 +1720,15 @@ pub async fn provider_new_session(
         cancel_grok_navigation(&provider, prepared_epoch);
         return Err(error);
     }
+    let target_url_json =
+        serde_json::to_string(app_url.as_str()).map_err(|error| error.to_string())?;
+    let reset_js = format!(
+        "(function(){{var t={target_url_json};if(location.href.replace(/\\/+$/,'')===t.replace(/\\/+$/,'')){{location.reload();}}else{{location.assign(t);}}}})();"
+    );
     let navigate_result = get_provider_webview(&app, &provider).and_then(|provider_webview| {
         provider_webview
-            .navigate(app_url)
+            .eval(&reset_js)
+            .or_else(|_| provider_webview.navigate(app_url))
             .map_err(|error| error.to_string())
     });
     if let Err(error) = navigate_result {
@@ -1740,6 +1764,11 @@ pub async fn provider_new_session(
 
     cancel_session_reset(&provider);
     cancel_grok_navigation(&provider, prepared_epoch);
+    if let Ok(provider_webview) = get_provider_webview(&app, &provider) {
+        let _ = provider_webview.eval(
+            "window.__MAC_BRIDGE__ && window.__MAC_BRIDGE__.dispatch({ v: 1, action: 'CHECK_STATUS' })",
+        );
+    }
     Err(format!(
         "provider new session did not become ready within {} seconds: {provider}",
         NEW_SESSION_READY_TIMEOUT_SECS

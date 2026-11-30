@@ -3,6 +3,8 @@ import chatgptAdapterSeed from '../../adapters/chatgpt.json';
 import claudeAdapterSeed from '../../adapters/claude.json';
 import grokAdapterSeed from '../../adapters/grok.json';
 import kimiAdapterSeed from '../../adapters/kimi.json';
+import deepseekAdapterSeed from '../../adapters/deepseek.json';
+import doubaoAdapterSeed from '../../adapters/doubao.json';
 import type { AIProvider, BridgeMessage } from '../../shared/types';
 
 const PRE_SEND_DELAY_MS = 800;
@@ -1651,6 +1653,59 @@ describe('injected engine input hardening', () => {
     expect(env.input.textContent).toBe('');
     expect(env.sendButton?.clickCount).toBe(0);
     expect(errorDone(env)?.payload).toBe('[Error: Kimi login is required]');
+  });
+
+  it('sends to DeepSeek via Enter and captures the assistant markdown reply', async () => {
+    vi.useFakeTimers();
+    const env = createEnv({ inputKind: 'textarea', sendButton: null });
+    env.detectorElements.set(deepseekAdapterSeed.inputSelectors[0], [env.input]);
+    const handler = await installEngine(env);
+    dispatchAdapter(handler, {
+      ...deepseekAdapterSeed,
+      provider: 'deepseek',
+      inputStrategy: 'default',
+      sendStrategy: 'enter',
+      timing: { ...deepseekAdapterSeed.timing, doneDelayMs: 200, chunkDebounceMs: 20, backupPollMs: 100 },
+    });
+    expect(env.emitted.at(-1)).toMatchObject({ action: 'STATUS_REPORT', provider: 'deepseek', payload: { login: 'logged_in' } });
+
+    const reply = new FakeElement(env.document, 'div');
+    reply.textContent = 'DeepSeek reply text';
+    env.input.onDispatch = (event: Event) => {
+      if (event.type === 'keydown' && (event as KeyboardEvent).key === 'Enter') {
+        (env.input as FakeTextAreaElement).value = '';
+        env.detectorElements.set(deepseekAdapterSeed.responseSelectors[0], [reply]);
+      }
+    };
+
+    send(handler, 'synthetic deepseek prompt', 'deepseek');
+    await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS + 1000);
+
+    expect(env.emitted.filter((message) => message.action === 'RESPONSE_DONE')).toEqual([
+      { v: 1, action: 'RESPONSE_DONE', provider: 'deepseek', payload: 'DeepSeek reply text' },
+    ]);
+  });
+
+  it('reports signed-out Doubao and leaves the guest ProseMirror composer untouched', async () => {
+    vi.useFakeTimers();
+    const env = createEnv({ inputKind: 'contenteditable' });
+    const login = new FakeElement(env.document, 'button');
+    env.detectorElements.set(doubaoAdapterSeed.loggedOutDetectors[0], [login]);
+    const handler = await installEngine(env);
+    dispatchAdapter(handler, {
+      ...doubaoAdapterSeed,
+      provider: 'doubao',
+      inputStrategy: 'prosemirror-paste',
+      sendStrategy: 'click',
+    });
+    expect(env.emitted.at(-1)).toMatchObject({ action: 'STATUS_REPORT', provider: 'doubao', payload: { login: 'logged_out' } });
+
+    send(handler, 'synthetic doubao guest test', 'doubao');
+    await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS);
+
+    expect(env.input.textContent).toBe('');
+    expect(env.sendButton?.clickCount).toBe(0);
+    expect(errorDone(env)?.payload).toBe('[Error: 豆包 login is required]');
   });
 
   it('fills the usable ChatGPT composer when the same selector matches a hidden editor', async () => {

@@ -1,4 +1,4 @@
-import type { AIProvider, CodingRoles, ConsultRoles, DebateRoles, RoundtableRoles } from '../../shared/types';
+import type { AIProvider, ChatMode, CodingRoles, ConsultRoles, DebateRoles, RoundtableRoles, WorkflowPresetId } from '../../shared/types';
 import {
   AI_PROVIDERS,
   DEFAULT_CODING_ROLES,
@@ -42,6 +42,107 @@ export const MODE_ROLE_FIELDS = {
   roundtable: ['first', 'second', 'third', 'fourth'],
 } as const satisfies Record<keyof ModeRoleAssignments, readonly string[]>;
 
+export const CONSULT_INITIAL_ROLE_KEYS = ['first', 'second', 'third', 'fourth'] as const;
+export type ConsultInitialCount = 2 | 3 | 4;
+
+export function consultInitialCount(roles: ConsultRoles): ConsultInitialCount {
+  if (roles.third && roles.fourth) return 4;
+  if (roles.third) return 3;
+  return 2;
+}
+
+export function consultHasReviewer(roles: ConsultRoles): boolean {
+  return roles.reviewer !== undefined;
+}
+
+export function modeRoleFieldsForAssignment(
+  mode: keyof ModeRoleAssignments,
+  assignments: ModeRoleAssignments,
+): readonly string[] {
+  if (mode !== 'consult') return MODE_ROLE_FIELDS[mode];
+  const consult = assignments.consult;
+  const count = consultInitialCount(consult);
+  const fields: string[] = CONSULT_INITIAL_ROLE_KEYS.slice(0, count);
+  if (consultHasReviewer(consult)) fields.push('reviewer');
+  fields.push('summary');
+  return fields;
+}
+
+export function providerRoleLabelsForMode(
+  mode: ChatMode,
+  presetId: WorkflowPresetId | undefined,
+  assignments: ModeRoleAssignments,
+  translate: (key: I18nKey) => string,
+): Partial<Record<AIProvider, string>> {
+  const roleMode: keyof ModeRoleAssignments | undefined =
+    presetId === 'brainstorm'
+      ? 'roundtable'
+      : mode === 'free'
+        ? undefined
+        : mode;
+  if (!roleMode) return {};
+
+  const roles = assignments[roleMode] as unknown as Record<string, AIProvider>;
+  const labelsByProvider: Partial<Record<AIProvider, string[]>> = {};
+  for (const role of modeRoleFieldsForAssignment(roleMode, assignments)) {
+    const provider = roles[role];
+    const labelKey = MODE_ROLE_LABEL_KEYS[roleMode][role];
+    if (!provider || !labelKey) continue;
+    const list = labelsByProvider[provider] ?? [];
+    list.push(translate(labelKey));
+    labelsByProvider[provider] = list;
+  }
+
+  const out: Partial<Record<AIProvider, string>> = {};
+  for (const [provider, labels] of Object.entries(labelsByProvider) as [AIProvider, string[]][]) {
+    if (labels.length > 0) out[provider] = labels.join(' · ');
+  }
+  return out;
+}
+
+export function setConsultInitialCount(
+  assignments: ModeRoleAssignments,
+  count: ConsultInitialCount,
+  availableProviders: readonly AIProvider[],
+): ModeRoleAssignments {
+  const current = assignments.consult;
+  const next: ConsultRoles = {
+    first: current.first,
+    second: current.second,
+    ...(current.reviewer ? { reviewer: current.reviewer } : {}),
+    summary: current.summary,
+  };
+  const usedInitial = new Set<AIProvider>([next.first, next.second]);
+  const pickNext = (existing?: AIProvider): AIProvider => {
+    if (existing && availableProviders.includes(existing) && !usedInitial.has(existing)) {
+      usedInitial.add(existing);
+      return existing;
+    }
+    const chosen = availableProviders.find((provider) => !usedInitial.has(provider)) ?? availableProviders[0] ?? next.first;
+    usedInitial.add(chosen);
+    return chosen;
+  };
+  if (count >= 3) next.third = pickNext(current.third);
+  if (count >= 4) next.fourth = pickNext(current.fourth);
+  return { ...assignments, consult: next };
+}
+
+export function setConsultIncludeReviewer(
+  assignments: ModeRoleAssignments,
+  include: boolean,
+  availableProviders: readonly AIProvider[],
+): ModeRoleAssignments {
+  const current = assignments.consult;
+  if (include) {
+    if (current.reviewer && availableProviders.includes(current.reviewer)) return assignments;
+    const fallback = availableProviders.find((provider) => provider !== current.summary) ?? availableProviders[0] ?? current.first;
+    return { ...assignments, consult: { ...current, reviewer: fallback } };
+  }
+  const rest = { ...current };
+  delete rest.reviewer;
+  return { ...assignments, consult: rest };
+}
+
 export const MODE_ROLE_MODE_LABEL_KEYS: Record<keyof ModeRoleAssignments, I18nKey> = {
   debate: 'preset.debate.displayName',
   consult: 'preset.consult.displayName',
@@ -59,6 +160,8 @@ export const MODE_ROLE_LABEL_KEYS: Record<keyof ModeRoleAssignments, Record<stri
   consult: {
     first: 'workflowRole.consult.first',
     second: 'workflowRole.consult.second',
+    third: 'workflowRole.consult.third',
+    fourth: 'workflowRole.consult.fourth',
     reviewer: 'workflowRole.consult.reviewer',
     summary: 'workflowRole.consult.summary',
   },
@@ -93,6 +196,25 @@ export function normalizeModeRoleAssignments(
     const supplied = (input[mode] && typeof input[mode] === 'object' ? input[mode] : {}) as Record<string, unknown>;
     const defaults = fallback[mode] as unknown as Record<string, AIProvider>;
     const next: Record<string, AIProvider> = {};
+    if (mode === 'consult') {
+      next.first = isProvider(supplied.first) ? supplied.first : defaults.first;
+      next.second = isProvider(supplied.second) ? supplied.second : defaults.second;
+      if (isProvider(supplied.third)) {
+        next.third = supplied.third;
+        if (isProvider(supplied.fourth)) next.fourth = supplied.fourth;
+      }
+      const hasExplicitConsultObject = input.consult !== undefined && typeof input.consult === 'object' && input.consult !== null;
+      if (isProvider(supplied.reviewer)) {
+        next.reviewer = supplied.reviewer;
+      } else if (!hasExplicitConsultObject && defaults.reviewer) {
+        next.reviewer = defaults.reviewer;
+      } else if (hasExplicitConsultObject && Object.prototype.hasOwnProperty.call(supplied, 'reviewer') && defaults.reviewer) {
+        next.reviewer = defaults.reviewer;
+      }
+      next.summary = isProvider(supplied.summary) ? supplied.summary : defaults.summary;
+      out[mode] = next;
+      return;
+    }
     for (const role of MODE_ROLE_FIELDS[mode]) {
       next[role] = isProvider(supplied[role]) ? supplied[role] : defaults[role];
     }
@@ -145,8 +267,9 @@ export function replaceModeRoleProvider(
 
   for (const mode of Object.keys(MODE_ROLE_FIELDS) as (keyof ModeRoleAssignments)[]) {
     const current = assignments[mode] as unknown as Record<string, AIProvider>;
+    const fields = modeRoleFieldsForAssignment(mode, assignments);
     next[mode] = Object.fromEntries(
-      MODE_ROLE_FIELDS[mode].map((role) => [role, current[role] === removed ? added : current[role]]),
+      fields.map((role) => [role, current[role] === removed ? added : current[role]]),
     );
   }
 
@@ -163,13 +286,14 @@ export function keepModeRolesWithinProviders(
 
   for (const mode of Object.keys(MODE_ROLE_FIELDS) as (keyof ModeRoleAssignments)[]) {
     const current = assignments[mode] as unknown as Record<string, AIProvider>;
+    const fields = modeRoleFieldsForAssignment(mode, assignments);
     const repaired: Record<string, AIProvider> = {};
     const providersAlreadyAssigned = new Set(
-      MODE_ROLE_FIELDS[mode]
+      fields
         .map((role) => current[role])
         .filter((provider) => allowed.has(provider)),
     );
-    for (const role of MODE_ROLE_FIELDS[mode]) {
+    for (const role of fields) {
       const candidate = current[role];
       if (allowed.has(candidate)) {
         repaired[role] = candidate;

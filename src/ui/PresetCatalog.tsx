@@ -61,7 +61,7 @@ export function PresetCatalog({
           {/* Own row, wrapping: the cost label runs from a few words to a full line
               (brainstorm), so an inline pill laid the panel out differently per preset. */}
           <span className="mt-2 inline-block rounded-full bg-white px-2 py-1 text-[0.6875rem] leading-relaxed text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300">
-            {t(detailPreset.costLabelKey, locale)}
+            {presetCostLabel(detailPreset, locale, modeRoles)}
           </span>
         </div>
       ) : null}
@@ -131,6 +131,17 @@ function renderPresetGrid({
       })}
     </div>
   );
+}
+
+function presetCostLabel(
+  preset: PresetCatalogEntry,
+  locale: Locale,
+  modeRoles?: ModeRoleAssignments,
+): string {
+  const roles = defaultRolesForPreset(preset.graphId, preset.id, modeRoles);
+  const roleCount = roles ? Object.keys(roles).length : preset.requiredProviders.length;
+  const loginCount = roles ? new Set(Object.values(roles)).size : preset.requiredProviders.length;
+  return formatI18n(t(preset.costLabelKey, locale), { roles: roleCount, logins: loginCount });
 }
 
 function presetReadiness(

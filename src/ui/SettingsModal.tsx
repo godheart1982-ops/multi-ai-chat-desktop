@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ACTIVE_PROVIDER_COUNT, AI_PROVIDERS, ALL_AI_PROVIDERS } from '../../shared/constants';
+import { AI_PROVIDERS, ALL_AI_PROVIDERS, MIN_ACTIVE_PROVIDERS } from '../../shared/constants';
 import type { AIProvider, ProviderState } from '../../shared/types';
 import { buildAdapterPermissionSummary } from './adapterPermissions';
 import { AdapterAccessPanel } from './FocusPane';
@@ -18,7 +18,14 @@ import {
   MODE_ROLE_LABEL_KEYS,
   MODE_ROLE_MODE_LABEL_KEYS,
   assignModeRole,
+  consultHasReviewer,
+  consultInitialCount,
+  keepModeRolesWithinProviders,
+  modeRoleFieldsForAssignment,
   replaceModeRoleProvider,
+  setConsultIncludeReviewer,
+  setConsultInitialCount,
+  type ConsultInitialCount,
   type ModeRoleAssignments,
 } from './modeRoleAssignment';
 import { compareVersions, fetchLatestRelease } from './updateCheck';
@@ -65,9 +72,11 @@ export function applyActiveProvidersToLiveSettings(
   presentation: PresentationByProvider,
 ): Pick<AppSettings, 'openProviders' | 'presentation'> {
   const nextPresentation = { ...presentation };
-  for (const [removed, added] of activeProviderReplacements(previousActiveProviders, nextActiveProviders)) {
-    nextPresentation[removed] = 'chip';
-    nextPresentation[added] = 'side';
+  for (const removed of previousActiveProviders) {
+    if (!nextActiveProviders.includes(removed)) nextPresentation[removed] = 'chip';
+  }
+  for (const added of nextActiveProviders) {
+    if (!previousActiveProviders.includes(added)) nextPresentation[added] = 'side';
   }
   return {
     openProviders: openProviders.filter((provider) => nextActiveProviders.includes(provider)),
@@ -120,8 +129,11 @@ export function SettingsModal({
   const fontSizeUpdateSeqRef = useRef(0);
   const liveRef = useRef({ openProviders, focusPaneWidth, presentation });
   const saveInFlightRef = useRef(false);
-  const lineupComplete = selectedProviders.length === ACTIVE_PROVIDER_COUNT;
-  const lineupChanged = selectedProviders.some((provider) => !settingsPersistenceRef.current.current()?.activeProviders.includes(provider));
+  const lineupComplete = selectedProviders.length >= MIN_ACTIVE_PROVIDERS;
+  const savedActive = settingsPersistenceRef.current.current()?.activeProviders ?? [];
+  const lineupChanged =
+    selectedProviders.length !== savedActive.length ||
+    selectedProviders.some((provider) => !savedActive.includes(provider));
   const canSaveLineup = lineupComplete && (!providerSelectionDisabled || !lineupChanged);
   liveRef.current = { openProviders, focusPaneWidth, presentation };
 
@@ -282,19 +294,26 @@ export function SettingsModal({
   const toggleProvider = (provider: AIProvider) => {
     if (!draft || providerSelectionDisabled || saveInFlightRef.current) return;
     const checked = selectedProviders.includes(provider);
-    if (!checked && lineupComplete) return;
     const next = checked ? selectedProviders.filter((candidate) => candidate !== provider) : [...selectedProviders, provider];
     setSelectedProviders(next);
-    if (next.length !== ACTIVE_PROVIDER_COUNT) {
+    if (next.length < MIN_ACTIVE_PROVIDERS) {
       updateDraft({});
       return;
     }
-    const replacements = activeProviderReplacements(draft.activeProviders, next);
     let modeRoles = draft.modeRoles;
-    for (const [removed, added] of replacements) {
-      modeRoles = replaceModeRoleProvider(modeRoles, removed, added);
+    if (next.length === draft.activeProviders.length) {
+      const replacements = activeProviderReplacements(draft.activeProviders, next);
+      for (const [removed, added] of replacements) {
+        modeRoles = replaceModeRoleProvider(modeRoles, removed, added);
+      }
+      updateDraft({
+        activeProviders: draft.activeProviders.map((candidate) => replacements.get(candidate) ?? candidate),
+        modeRoles,
+      });
+      return;
     }
-    updateDraft({ activeProviders: draft.activeProviders.map((candidate) => replacements.get(candidate) ?? candidate), modeRoles });
+    modeRoles = keepModeRolesWithinProviders(modeRoles, next);
+    updateDraft({ activeProviders: next, modeRoles });
   };
 
   const closeSettings = async () => {
@@ -476,7 +495,7 @@ export function SettingsModal({
                   {t('settings.providers')}
                 </h3>
                 <p id="settings-providers-description" className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-500">
-                  {formatI18n(t('settings.providersDescription'), { total: ACTIVE_PROVIDER_COUNT })}
+                  {formatI18n(t('settings.providersDescription'), { total: PROVIDERS.length })}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label={t('settings.providers')} aria-describedby="settings-providers-description">
@@ -488,7 +507,7 @@ export function SettingsModal({
                         type="checkbox"
                         value={provider}
                         checked={checked}
-                        disabled={providerSelectionDisabled || saving || (!checked && lineupComplete)}
+                        disabled={providerSelectionDisabled || saving}
                         onChange={() => toggleProvider(provider)}
                       />
                       {AI_PROVIDERS[provider].name}
@@ -497,7 +516,7 @@ export function SettingsModal({
                 })}
               </div>
               <p className="text-xs text-zinc-600 dark:text-zinc-400" aria-live="polite">
-                {providerSelectionDisabled ? t('input.workflowRunning') : formatI18n(t('settings.providersSelected'), { selected: selectedProviders.length, total: ACTIVE_PROVIDER_COUNT })}
+                {providerSelectionDisabled ? t('input.workflowRunning') : formatI18n(t('settings.providersSelected'), { selected: selectedProviders.length, total: PROVIDERS.length })}
               </p>
             </section>
 
@@ -521,26 +540,71 @@ export function SettingsModal({
                   <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     {t(MODE_ROLE_MODE_LABEL_KEYS[roleMode])}
                   </summary>
-                  <div className="grid grid-cols-2 gap-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
-                    {MODE_ROLE_FIELDS[roleMode].map((role) => (
-                      <label key={role} className="block text-xs text-zinc-600 dark:text-zinc-400">
-                        <span className="mb-1 block">{t(MODE_ROLE_LABEL_KEYS[roleMode][role])}</span>
-                        <select
-                          value={(draft.modeRoles[roleMode] as unknown as Record<string, AIProvider>)[role]}
-                          disabled={!lineupComplete || saving}
-                          onChange={(event) =>
-                            updateDraft({
-                              modeRoles: assignModeRole(draft.modeRoles, roleMode, role, event.target.value as AIProvider),
-                            })
-                          }
-                          className="w-full border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-1.5 text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:border-sky-500 dark:focus:border-sky-600"
-                        >
-                          {draft.activeProviders.map((provider) => (
-                            <option key={provider} value={provider}>{AI_PROVIDERS[provider].name}</option>
-                          ))}
-                        </select>
-                      </label>
-                    ))}
+                  <div className="space-y-3 border-t border-zinc-200 p-3 dark:border-zinc-800">
+                    {roleMode === 'consult' ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
+                        <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                          <span>{t('settings.modeRoles.consult.initialCount')}</span>
+                          <select
+                            value={consultInitialCount(draft.modeRoles.consult)}
+                            disabled={!lineupComplete || saving}
+                            onChange={(event) =>
+                              updateDraft({
+                                modeRoles: setConsultInitialCount(
+                                  draft.modeRoles,
+                                  Number(event.target.value) as ConsultInitialCount,
+                                  draft.activeProviders,
+                                ),
+                              })
+                            }
+                            className="border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-1 text-xs text-zinc-900 dark:text-zinc-100 outline-none focus:border-sky-500 dark:focus:border-sky-600"
+                          >
+                            <option value={2}>2</option>
+                            <option value={3}>3</option>
+                            <option value={4}>4</option>
+                          </select>
+                        </label>
+                        <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                          <input
+                            type="checkbox"
+                            checked={consultHasReviewer(draft.modeRoles.consult)}
+                            disabled={!lineupComplete || saving}
+                            onChange={(event) =>
+                              updateDraft({
+                                modeRoles: setConsultIncludeReviewer(
+                                  draft.modeRoles,
+                                  event.target.checked,
+                                  draft.activeProviders,
+                                ),
+                              })
+                            }
+                            className="h-3.5 w-3.5 accent-sky-700"
+                          />
+                          <span>{t('settings.modeRoles.consult.includeReviewer')}</span>
+                        </label>
+                      </div>
+                    ) : null}
+                    <div className="grid grid-cols-2 gap-2">
+                      {modeRoleFieldsForAssignment(roleMode, draft.modeRoles).map((role) => (
+                        <label key={role} className="block text-xs text-zinc-600 dark:text-zinc-400">
+                          <span className="mb-1 block">{t(MODE_ROLE_LABEL_KEYS[roleMode][role])}</span>
+                          <select
+                            value={(draft.modeRoles[roleMode] as unknown as Record<string, AIProvider>)[role]}
+                            disabled={!lineupComplete || saving}
+                            onChange={(event) =>
+                              updateDraft({
+                                modeRoles: assignModeRole(draft.modeRoles, roleMode, role, event.target.value as AIProvider),
+                              })
+                            }
+                            className="w-full border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-1.5 text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:border-sky-500 dark:focus:border-sky-600"
+                          >
+                            {draft.activeProviders.map((provider) => (
+                              <option key={provider} value={provider}>{AI_PROVIDERS[provider].name}</option>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 </details>
               ))}

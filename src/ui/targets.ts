@@ -37,12 +37,20 @@ export async function waitForProvidersSendable(
   timeoutMs = 20_000,
   pollMs = 250,
   shouldAbort?: () => boolean,
+  onRecheck?: (pending: AIProvider[]) => void,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
+  let lastRecheckAt = 0;
   while (Date.now() < deadline) {
     if (shouldAbort?.()) return;
     const states = getStates();
-    if (providers.every((provider) => isSendable(states[provider]))) return;
+    const pending = providers.filter((provider) => !isSendable(states[provider]));
+    if (pending.length === 0) return;
+    const now = Date.now();
+    if (onRecheck && now - lastRecheckAt >= 1000) {
+      lastRecheckAt = now;
+      onRecheck(pending);
+    }
     await new Promise((resolve) => setTimeout(resolve, pollMs));
   }
   // 超時就照舊只送 sendable 的（真的登出的 provider 最多多等 20 秒）

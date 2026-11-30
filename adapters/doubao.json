@@ -1,0 +1,70 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "adapterVersion": 1,
+  "provider": "doubao",
+  "displayName": "豆包",
+  "urls": {
+    "app": "https://www.doubao.com/chat/",
+    "login": "https://www.doubao.com/chat/",
+    "match": [
+      "www.doubao.com/*",
+      "doubao.com/*"
+    ],
+    "ssoMatch": [
+      "sso.doubao.com/*",
+      "passport.douyin.com/*",
+      "open.douyin.com/*"
+    ]
+  },
+  "inputSelectors": [
+    "[data-testid=\"chat_input_input\"] .ProseMirror[contenteditable=\"true\"]",
+    "[data-testid=\"chat_input_input\"] [contenteditable=\"true\"]",
+    "#input-engine-container [contenteditable=\"true\"]",
+    "[data-testid=\"chat_input_input\"] textarea",
+    "textarea.semi-input-textarea"
+  ],
+  "sendButtonSelectors": [
+    "button[data-testid=\"chat_input_send_button\"]",
+    "#flow-end-msg-send",
+    "button[aria-label=\"发送\"]",
+    "button[aria-label=\"Send\"]"
+  ],
+  "responseSelectors": [
+    "[data-testid=\"receive_message\"] [data-testid=\"message_text_content\"]",
+    "[data-testid=\"receive_message\"] .flow-markdown-body",
+    "[data-testid=\"receive_message\"] .markdown",
+    "[data-testid=\"receive_message\"]",
+    "[data-testid=\"message_text_content\"]"
+  ],
+  "loginDetectors": [
+    "[data-testid=\"chat_input_input\"] .ProseMirror[contenteditable=\"true\"]",
+    "[data-testid=\"chat_input_input\"] [contenteditable=\"true\"]",
+    "#input-engine-container [contenteditable=\"true\"]",
+    "[data-testid=\"chat_input_input\"] textarea"
+  ],
+  "loggedOutDetectors": [
+    "[data-testid=\"to_login_button\"]",
+    "[data-testid=\"not_login_about_us\"]"
+  ],
+  "thinkingDetectors": [
+    "[data-testid=\"chat_input_local_break_button\"]",
+    "button[aria-label=\"停止生成\"]",
+    "button[aria-label=\"停止\"]",
+    "button[aria-label=\"Stop\"]"
+  ],
+  "stopButtonSelectors": [
+    "[data-testid=\"chat_input_local_break_button\"]",
+    "button[aria-label=\"停止生成\"]",
+    "button[aria-label=\"停止\"]",
+    "button[aria-label=\"Stop\"]"
+  ],
+  "inputStrategy": "prosemirror-paste",
+  "sendStrategy": "click",
+  "timing": {
+    "doneDelayMs": 3500,
+    "chunkDebounceMs": 600,
+    "statusIntervalMs": 10000,
+    "backupPollMs": 1500
+  }
+}

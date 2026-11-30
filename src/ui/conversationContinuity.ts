@@ -76,10 +76,16 @@ export async function ensureFreshProviderSessions(
   providers: readonly AIProvider[],
   host: ProviderSessionResetHost,
 ): Promise<void> {
+  const uniqueProviders = [...new Set(providers)];
   const completedProviders: AIProvider[] = [];
   const failures: ProviderSessionResetFailure[] = [];
-  await Promise.all(
-    [...new Set(providers)].map(async (provider) => {
+  const maxConcurrent = 2;
+  let nextIndex = 0;
+
+  const runWorker = async () => {
+    while (nextIndex < uniqueProviders.length) {
+      const provider = uniqueProviders[nextIndex];
+      nextIndex += 1;
       try {
         host.resetBootState(provider);
         await host.newSession(provider);
@@ -87,7 +93,11 @@ export async function ensureFreshProviderSessions(
       } catch (reason) {
         failures.push({ provider, reason });
       }
-    }),
+    }
+  };
+
+  await Promise.all(
+    Array.from({ length: Math.min(maxConcurrent, uniqueProviders.length) }, () => runWorker()),
   );
   if (failures.length > 0) throw new ProviderSessionResetError(completedProviders, failures);
 }

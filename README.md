@@ -2,13 +2,15 @@
 
 **简体中文** · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · [日本語](./README.ja.md) · [Deutsch](./README.de.md)
 
-Multi-AI Chat Desktop 是基于 Tauri 2 的多 AI 协作桌面应用。输入一个问题，最多让四个已登录的 AI 网页端并行回答，或按工作流分工、审查和汇总。**ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi 六选四。** 新用户默认启用 ChatGPT、Claude、Gemini 和 Grok。
+Multi-AI Chat Desktop 是基于 Tauri 2 的多 AI 协作桌面应用。输入一个问题，让多个已登录的 AI 网页端并行回答，或按工作流分工、审查和汇总。**支持 ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包 8 家 AI，可按需自由启用 1～8 家。** 新用户默认启用 ChatGPT、Claude、Gemini 和 Grok。
 
 [上游官网](https://ted-h-com.github.io/multi-ai-chat-desktop/) · [上游 v1.9.8 下载](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8) · [上游发布记录](https://github.com/TED-H-com/multi-ai-chat-desktop/releases) · [MIT 许可证](./LICENSE)
 
 ## 近期更新
 
-- **六选四。** 在 **设置 → 启用的 AI** 中任选四家。更换时先取消勾选一家，再勾选另一家，凑齐四家即可保存。Claude、Kimi 和 Meta AI 可以同时启用。旧设置会自动迁移，切换会保留各家的本地登录资料，并更新受影响的工作流角色和发送目标。
+- **自由启用 1～8 家 AI。** 在 **设置 → 启用的 AI** 中可从 ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包中自由勾选任意数量（1～8 家），不再限制为 4 家，方便在多角色工作流中为每个角色分配不同的 AI。旧设置会自动迁移，切换会保留各家的本地登录资料。
+- **DeepSeek 与豆包网页端。** DeepSeek（`chat.deepseek.com`）与豆包（`www.doubao.com/chat/`）作为独立选项接入，无需 API Key，支持微信/抖音等登录回跳、未登录拦截与自动发送捕获。
+- **可配置多方咨询。** 在 **设置 → 工作流角色 → 多方咨询** 中可自由调整并行初答人数（2～4 位，先答 A/B/C/D）及是否包含审查步骤。当并行初答人数 ≥ 3 时自动附带篇幅精炼引导，并对传入审查/总结的超长单份回答做安全截断保护。
 - **Kimi 网页端。** Kimi 作为独立选项接入，无需 API Key。适配器可以识别对话中的可用输入框，并结合思考、工具调用和回答完成信号，减少生成中的连接状态误判和提前结束。
 - **Grok 连接状态。** Windows 上漏收 WebView2 标题事件时，应用会重新读取网页标题，并在标记「状态过期」前核对最新状态，减少 Grok 网页仍登录时的误报。
 - **ChatGPT 自动发送。** 自动输入会选择当前可见的编辑器，发送确认会持续识别生成状态，减少误报发送失败和重复重试。
@@ -48,7 +50,7 @@ Windows 便携版需从 [GitHub Releases](https://github.com/TED-H-com/multi-ai-
 |---|---|---|
 | 自由模式 | 选中的 AI 并行回答 | 快速比较答案、生成图片 |
 | 四方辩论 | 正方 → 反方 → 裁判 → 综合 | 检验论点和决策 |
-| 多方咨询 | 两份独立回答 → 审查 → 最终回答 | 调研和交叉核对 |
+| 多方咨询 | 2～4 份并行初答 → 可选审查 → 最终回答 | 调研和交叉核对 |
 | 编程模式 | 规划 → 审查 → 初版 → 测试 → 修订 → 验收 → 最终版 | 软件规划和审查 |
 | 圆桌辩论 | 5 轮，每轮 4 席，共 20 次发言 | 复杂问题的多轮讨论 |
 | 头脑风暴 | 12 轮，4 个轮换席位，分 5 个阶段，共 48 次发言 | 生成、筛选和细化方案 |
