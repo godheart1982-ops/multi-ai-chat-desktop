@@ -1551,6 +1551,35 @@ describe('injected engine input hardening', () => {
     );
   });
 
+  it('fills the usable ChatGPT composer when the same selector matches a hidden editor', async () => {
+    vi.useFakeTimers();
+    const env = createEnv({ inputKind: 'textarea' });
+    const editorSelector = '.synthetic-editor';
+    const hidden = new FakeTextAreaElement(env.document, 'textarea');
+    hidden.hidden = true;
+    env.detectorElements.set(editorSelector, [hidden, env.input]);
+    const handler = await installEngine(env);
+    dispatchAdapter(handler, { provider: 'chatgpt', inputSelectors: [editorSelector] });
+    const prompt = 'synthetic inactive composer check';
+    let submittedDraft = '';
+    env.sendButton!.onClick = () => {
+      submittedDraft = env.input.textContent;
+      if (submittedDraft) {
+        env.input.setVisibleText('');
+        env.userMessages.push(new FakeElement(env.document, 'div', submittedDraft));
+      }
+    };
+
+    send(handler, prompt, 'chatgpt');
+    await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS + CHATGPT_INITIAL_SEND_CONFIRMATION_DELAY_MS);
+    await vi.advanceTimersByTimeAsync(2 * CHATGPT_FALLBACK_SEND_CONFIRMATION_DELAY_MS);
+
+    expect(submittedDraft).toBe(prompt);
+    expect(hidden.textContent).toBe('');
+    expect(env.sendButton!.clickCount).toBe(1);
+    expect(errorDone(env)).toBeUndefined();
+  });
+
   it('bounds ChatGPT stuck-draft recovery to an 18.8-second normal path', async () => {
     vi.useFakeTimers();
     const env = createEnv({ inputKind: 'textarea' });
