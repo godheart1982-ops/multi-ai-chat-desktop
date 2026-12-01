@@ -1,209 +1,141 @@
 # Multi-AI Chat Desktop
 
-[简体中文](./README.md) · **English** · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · [Deutsch](./README.de.md)
+[简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · **English** · [日本語](./README.ja.md) · [Deutsch](./README.de.md)
 
-Multi-AI Chat Desktop is a Tauri 2 app that lets signed-in AI web sessions answer, review, and refine a question together. **Enable any 1 to 9 of ChatGPT, Claude, Gemini, Grok, Meta AI, Kimi, DeepSeek, Doubao, and Qwen in Settings.** New profiles start with ChatGPT, Claude, Gemini, and Grok.
+A **zero-API-key** multi-AI collaboration desktop client. Reuse your existing web AI accounts directly—ask once to get **parallel answers** from multiple AIs, or run structured workflows where AIs **debate, cross-review, write & test code, brainstorm, and synthesize conclusions**.
 
-[**Upstream website →**](https://ted-h-com.github.io/multi-ai-chat-desktop/) · [Download upstream v1.9.8](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8) · [Upstream releases](https://github.com/TED-H-com/multi-ai-chat-desktop/releases) · MIT · no API keys · no analytics
+> Supports **11 AI providers**: **ChatGPT, Claude, Gemini, Grok, Meta AI, Kimi, DeepSeek, Doubao (豆包), Qwen (千问), Wenxin (文心一言), and Mistral**. Enable anywhere from **1 to 11** providers freely in Settings.
 
-> This app automates provider web pages you already use. Provider UI changes can temporarily break an adapter, and automated use may be subject to each provider's terms. Use only accounts and content you are authorized to use. The app never bypasses login, subscription, age, rate-limit, or security checks.
+[Download Latest Release](https://github.com/godheart1982-ops/multi-ai-chat-desktop/releases) · [Upstream Project](https://github.com/TED-H-com/multi-ai-chat-desktop) · [MIT License](./LICENSE)
 
-## Recent changes in this fork
+---
 
-- **Flexible 1–9 provider lineup.** Open **Settings → Enabled AIs** and check any 1 to 9 providers (no longer capped at 4), so multi-role workflows can assign a distinct AI to every role. Existing settings migrate cleanly and sign-ins are retained.
-- **DeepSeek, Doubao, and Qwen web integration.** DeepSeek (`chat.deepseek.com`), Doubao (`www.doubao.com/chat/`), and Qwen (`www.qianwen.com`) are built-in selectable providers with no API keys required.
-- **Configurable Multi-source Consult.** In **Settings → Workflow roles → Multi-source Consult**, choose 2–4 parallel initial responders (`Initial answer A–D`) and toggle whether to include the review step, with automatic length guidance and safe truncation for long downstream inputs.
-- **Kimi web integration.** Kimi is a selectable provider. The adapter recognizes the active composer during a conversation and accounts for ongoing thinking and tool use when capturing the final answer.
-- **Grok connection status.** On Windows, the app rechecks the WebView2 page title when title-change events are missing. It also checks the latest state before marking a connection stale, reducing false expiry reports while the Grok page is still signed in.
-- **ChatGPT input and send confirmation.** The app targets the visible composer and watches for ongoing generation while confirming a send, reducing false send failures and duplicate retries.
-- **Simplified Chinese.** Select it independently for **Interface language** and **Response language**. Auto response language prioritizes an explicit request in the prompt.
+## Key Features
 
-## Installation and source builds
+- **No API Keys Required**: Uses your existing web sessions (free or paid plans) directly—no extra API billing needed.
+- **Mix & Match 1–11 AI Providers**: Covers major global and Chinese models (ChatGPT, Claude, Gemini, Grok, Meta AI, Kimi, DeepSeek, Doubao, Qwen, Wenxin, Mistral). Toggle providers anytime while keeping local login sessions intact.
+- **6 Built-in Collaboration Modes with Flexible Seats**: From parallel Q&A to Multi-AI Consult, Structured Debate, Full Coding Loop, Multi-Round Roundtable, and 12-Round Brainstorm—all seats and AI assignments are customizable under **Settings → Workflow Roles**.
+- **Long-Context Safe (Native Document Attachment Support)**: When multi-round transcripts or final summaries grow long, the app seamlessly works with native `.txt` / document attachment flows on ChatGPT, Kimi, and Gemini so full context is preserved without truncation.
+- **Inline Diagrams, Images & Export**: Renders **Mermaid flowcharts/mindmaps**, **SVG charts**, and **inline images** directly in the conversation pane, with local session persistence and one-click Markdown export.
+- **Multi-Round Fault Tolerance**: All workflow modes support automatic single-seat failure skipping and circuit-breaker protection (transient timeouts retry on the next round), plus automatic retry for Gemini's canned refusal responses.
+- **Polished Multi-Language & Role Experience**: Independent response language control, mode preservation on new chats, and live role badges on provider cards (e.g., First A / Review / Summary / Seat 1).
 
-The changes above are in this fork. Use [the source launch steps](#development) to run this checkout. The installers below are from [**upstream v1.9.8**](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8).
+---
 
-| Platform | Download | First-launch note |
+## Quick Start (Windows)
+
+### 1. Download & Launch
+Download the latest **Windows x64 portable archive (`*-windows-x64-portable.zip`)** from the [Releases page](https://github.com/godheart1982-ops/multi-ai-chat-desktop/releases):
+1. Extract to any folder and double-click `multi-ai-chat-desktop.exe`—no installer required.
+2. If Windows SmartScreen warns about an unrecognized app, click **More info → Run anyway** (the portable build is not commercially code-signed).
+3. Requires Microsoft Edge WebView2 (pre-installed on Windows 10/11).
+
+> **Upgrading**: Provider profiles and app settings are stored in your local user data directory. To upgrade, simply extract the new portable ZIP over your existing folder—**all logins and settings are preserved automatically**.
+
+### 2. Sign In to Your AIs
+1. Open **Settings → Enabled AIs** in the top-right corner and select the providers you want (1–11; defaults to ChatGPT, Claude, Gemini, Grok).
+2. Click each provider card in the left **AI Connections** rail to sign in via the embedded webview.
+3. Once a card shows green **Ready**, you're good to go.
+
+### 3. Pick a Mode & Ask
+- Quick side-by-side comparison → **Free Mode**
+- Fact-checking & reducing hallucinations → **Consult**
+- Major decisions & trade-offs → **Roundtable** (recommended: 3 rounds + Final Summary) or **Debate**
+- Architecture, coding, review & testing → **Coding**
+- Zero-to-one ideation & validation → **Brainstorm**
+
+---
+
+## Workflow Modes
+
+| Mode | Seats & Rounds | Best For |
 |---|---|---|
-| **Windows 10/11 x64** | `x64-setup.exe` or portable `.zip` | Artifacts are unsigned, so SmartScreen may warn. WebView2 is normally present; the installer can fetch it when missing. |
-| **macOS Apple Silicon** | `aarch64.dmg` | Ad-hoc signed, not Apple-notarized. No Intel build is published. Follow the steps below on first launch. |
-| **Linux x86_64** | `.AppImage` | Run `chmod +x Multi-AI*.AppImage`. Ubuntu 22.04 / Debian 12 or newer is recommended. |
+| **Free Mode** | Selected AIs answer in parallel (1–11) | Quick side-by-side answers, daily Q&A |
+| **Consult** | 2–4 parallel first answers → optional review → final summary | Research, cross-checking facts |
+| **Debate** | 4–6 seats (1–2 Pro & Con debaters → Judge → Summary) | Stress-testing ideas, weighing pros & cons |
+| **Coding** | 4–6 seats, 8–10 step engineering loop | Architecture, coding, review, and testing |
+| **Roundtable** | 2–6 seats × 2–5 rounds (+ optional final summary seat) | Deep multi-round discussion & convergence |
+| **Brainstorm** | Dedicated 2–6 seats × 12 rounds (5 phases + optional final summary seat) | 0-to-1 ideation, filtering, and validation |
 
-Open each provider pane once and sign in on the provider's real page. Credentials and cookies stay in that provider's isolated local WebView profile; Multi-AI Chat Desktop never asks for your password.
+### 1. Consult (3–6 Seats)
+Configure 2–4 parallel responders and toggle the reviewer under **Settings → Workflow Roles → Consult**:
+1. **Parallel First Answers (First A / B / C / D)**: 2–4 AIs answer independently in parallel.
+2. **Review** *(optional)*: Fact-checks answers, highlights key differences, spots omissions/errors, and adds missing perspectives.
+3. **Summary**: Synthesizes all answers and review notes into one cohesive final answer.
 
-In the experimental Meta AI path, complete guest, email/mobile, or Facebook/Instagram sign-in **in the Meta pane**. A login in another browser cannot return to the isolated app profile.
+### 2. Debate (4–6 Seats)
+Optionally enable **Pro 2nd** and **Con 2nd** under **Settings → Workflow Roles → Debate**:
+1. **Pro (1st)**: Presents the strongest case in favor.
+2. **Con (1st)**: Rebuts Pro's arguments and exposes logical gaps or blind spots.
+3. **Pro (2nd)** *(optional)*: Responds to Con's challenges with new evidence and angles.
+4. **Con (2nd)** *(optional)*: Deepens the rebuttal with counter-examples and risks.
+5. **Judge**: Neutrally evaluates argument strength, hidden assumptions, and true vs. false disagreements.
+6. **Summary**: Weighs all arguments and the Judge's analysis to deliver a final conclusion.
 
-### macOS first launch
+### 3. Coding (4–6 Seats, 8–10 Steps)
+Optionally enable **Reviewer 2 (Security/Perf)** and **Tester 2 (Edge/Failure)** under **Settings → Workflow Roles → Coding**:
+1. **Architecture Spec (Planner)**: Produces a full spec (scope, tech choices, file layout, interfaces, pseudocode).
+2. **Spec Review (Reviewer)**: Audits the spec for logic gaps, missing edge cases, and architectural risks.
+3. **Initial Implementation (Coder v1)**: Writes the first complete implementation based on the spec and review.
+4. **Code Review (Reviewer)**: Full review listing Critical / Major / Minor issues and fixes.
+5. **Security & Performance Review (Reviewer 2)** *(optional)*: Deep dive into security flaws, concurrency races, bottlenecks, and coupling.
+6. **Test Analysis (Tester)**: Designs normal/edge/error/concurrency test cases, identifies potential bugs, and provides test code.
+7. **Edge & Failure Testing (Tester 2)** *(optional)*: Focuses on extreme inputs, recovery paths, re-entrancy, and regressions.
+8. **Revised Implementation (Coder v2)**: Fixes all review and test findings in v2 code.
+9. **Acceptance Check (Planner)**: Verifies v2 against the original requirements and architecture spec.
+10. **Final Delivery (Coder Final)**: Addresses acceptance feedback and delivers production-ready code and notes.
 
-1. Remove any old `v1.0.0` copy. Open the current DMG and drag the app to **Applications**.
-2. Try to open the app once.
-3. Within about one hour, open **System Settings → Privacy & Security**, scroll to **Security**, choose **Open Anyway**, and confirm.
+### 4. Roundtable (2–6 Seats × 2–5 Rounds + Optional Final Summary)
+Built around a 5-stage dialectical spiral; configure seats, rounds, and the optional final summary seat under **Settings → Workflow Roles → Roundtable**:
+- **Opening Stance**: Commit to a distinct high-conviction angle with evidence and boundary conditions.
+- **Cross-Examination**: Challenge the weakest 1–2 claims from others, concede valid points, and add new angles.
+- **Defense & Deepening**: Address prior challenges directly, update views where convinced, and sharpen core claims.
+- **Core Convergence**: Map consensus, true vs. false disagreements, and defend remaining core stances.
+- **Truth Emergence (Final Round)**: State how your view evolved, distill the core truth, and list open questions.
+- **Final Summary Seat** *(optional)*: A designated AI (ideally an outside observer) synthesizes the full transcript into consensus, trade-offs, actionable plans, and risks.
 
-The ad-hoc signature protects bundle integrity and avoids the false “app is damaged” result seen in `v1.0.0`; only Developer ID signing plus notarization could remove this exception. Managed Macs may prohibit it.
+Round-to-phase mapping (**recommended: 3 rounds + Final Summary; 5 rounds for major complex topics**):
+- **2 rounds**: Opening Stance → Truth Emergence
+- **3 rounds**: Opening Stance → Cross-Examination → Truth Emergence
+- **4 rounds**: Opening Stance → Cross-Examination → Defense & Deepening → Truth Emergence
+- **5 rounds**: Opening Stance → Cross-Examination → Defense & Deepening → Core Convergence → Truth Emergence
 
-Portable Windows builds do not show in-app update controls. Update them manually from [GitHub Releases](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/latest). Installed builds can check for a newer release and open its download page, but the app does not download or install updates itself.
+### 5. Brainstorm (Dedicated 2–6 Seats × 12 Rounds + Optional Final Summary)
+Configure 2–6 dedicated seats and toggle the final summary seat under **Settings → Workflow Roles → Brainstorm**. Opening order rotates every round with distinct thinking lenses (Practical Execution / Long-Term Systems / Cross-Domain Remix / Contrarian Edge / Ecosystem Leverage / Minimal Fast Validation):
+- **Phase 1 — Frame & Insight (Rounds 1–2)**: Reframe with "How Might We..." (R1); map users, pain points, and unknowns (R2).
+- **Phase 2 — Radical Divergence (Rounds 3–6)**: Volume sprint without judgment (R3); unconstrained wild ideas (R4); cross-industry analogies (R5); inverted assumptions & edge users (R6).
+- **Phase 3 — Remix & Concretize (Rounds 7–8)**: "Yes, and" hybrids (R7); concrete user flows & low-fi prototype descriptions (R8).
+- **Phase 4 — Cluster & Filter (Rounds 9–10)**: Cluster ideas while preserving promising outliers (R9); build a balanced portfolio (Most Rational / Most Surprising / Crowd Favorite / High-Upside Long Shot) (R10).
+- **Phase 5 — Validate & Decide (Rounds 11–12)**: Testable concept briefs with riskiest assumptions & prototypes (R11); ranked decision-ready recommendations (1 top pick + 1 bold bet + first 3 validation steps) (R12).
+- **Final Summary Seat** *(optional)*: Consolidates all Round 12 proposals faithfully into a structured decision brief.
 
-## What's new in upstream v1.9.8
+> After any workflow finishes, continue asking follow-up questions in the bottom input bar, or click **New Chat** to start a fresh context while keeping your current mode.
 
-- **Keep the ChatGPT answer** A valid captured reply no longer becomes a false send-confirmation error when the matching user-message node is missing. Historical replies and prompt echoes remain excluded.
-- **Read Claude reply bodies** Claude adapter v5 recognizes the CDS assistant reply layout and retains the older selectors. Signed-in compatibility still needs a live retest.
-- **Protect the next turn** Delayed acknowledgements and callbacks from an older turn or reloaded page no longer consume or stop the next reply.
-- **Maintain privacy and dependencies** Diagnostic API-key fields are redacted, vulnerable dependencies are refreshed, and update checks use the current repository.
+---
 
-Install the desktop update to receive the engine and bridge repairs; refreshing adapters alone is insufficient. Windows and Apple Silicon launch/login retests remain pending.
+## FAQ & Privacy
 
-[v1.9.8 release notes](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8)
+- **Is my data sent to any third-party server?** No. The app runs 100% locally—your prompts go directly to each official AI website, and cookies/profiles stay isolated on your machine.
+- **What if a CAPTCHA or expired login appears?** Click the provider's card on the left to open its embedded webview, complete verification or sign in again, and continue.
+- **Local History & Export**: Automatically keeps the latest 30 conversations locally with one-click Markdown export (including Mermaid/SVG diagrams and inline images).
+- **Account & Regional Limits**: Each AI provider's own subscription tiers, rate limits, and network/region requirements still apply.
 
-## What's new in upstream v1.9.6
+---
 
-- **ChatGPT's Chat/Work layout.** Some ChatGPT accounts now get a newer page layout without the markers the app used to follow a conversation. The app now confirms the send from your message bubble, reads only the final answer, and waits for the answer's action row before finishing. Controls on your own message never count as a finished answer.
-- **Signed-out Grok shows Sign in.** Anonymous grok.com shows Sign in / Sign up as links and keeps its send button, so the pane used to say Ready. It now shows Sign in, both on the homepage and on Grok's sign-up paywall after a send.
-- **ChatGPT's newer composer.** ChatGPT's ProseMirror composer is recognized for input and Ready.
-- **A replaced page fails the step.** A step waiting on a provider now fails when that provider's page is replaced mid-turn, instead of silently waiting out the timeout. Detection is a new bootId. The prompt is not re-sent to the replacement page, because a re-send could double-send if the original send had landed.
-- **Composer fill is measured.** Advisory `STATUS_REPORT` fields `fill`, `fillChars`, and `fillMs` carry character counts only. Prompt text never goes into the payload or the event log.
-- **ChatGPT replies reach the app.** When ChatGPT replaces your message with a collapsed turn, the anchor that capture was pinned to leaves the page. Capture now keeps the adopted anchor, ignores a detached one, and can read a reply with no anchor once generation has been seen. A reply finished on screen no longer waits out the step timeout.
-- **Meta send and receive confirmed.** A Windows run on v1.9.3 completed two roundtable speeches through Meta AI. Stop, new-session reset, and profile persistence are still unverified.
-- **Meta login is recognized.** A visible, editable composer counts as logged in, even if a login button or inert placeholder is still on the page.
-- **Meta login stays in the pane.** Facebook and Instagram sign-in complete inside the app. A login in another browser cannot return to the isolated Meta profile.
-- **Grok Heavy resume timers.** If Grok restores its stop control and continues generating without changing the intermediate answer, stale quiet timers are cancelled and the app waits for generation to finish again.
-- **Optional Meta AI standby.** Five choices, exactly four active. The original four stay default; Settings can swap one provider. Profiles stay, and roles and targets repair.
-- **Portrait and diagnostics.** Meta AI has its own portrait. Event log and debug bundle label it Meta AI without storing prompts or replies.
+## Run from Source
 
-Read the [release notes](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.6).
-
-## Desktop or browser extension?
-
-| | **Desktop (this repository)** | [**Browser extension**](https://ted-h-com.github.io/multi-ai-chat/) |
-|---|---|---|
-| Best for | Complete guided workflows, focused live-provider view, local sessions, snapshots/replay, and local text files | Lightweight use inside Chrome with existing provider tabs |
-| Runtime | Tauri app with one isolated local profile per provider | Chrome Side Panel plus normal browser tabs |
-| Install | Windows, Apple Silicon macOS, or Linux release | [Chrome Web Store](https://chromewebstore.google.com/detail/multi-ai-chat/nomhpmmhkmolkmpkjfeainjoifkipdah), with automatic approved updates |
-| Shared core | Zero API keys, real signed-in provider pages, and multi-provider collaboration | Zero API keys, real signed-in provider pages, and multi-provider collaboration |
-
-Choose Desktop when you want a dedicated workspace and the full local workflow toolset. Choose the extension when you prefer to remain entirely inside Chrome.
-
-## What the desktop edition includes
-
-- **One question, coordinated answers.** Send to selected providers in parallel or let a structured workflow pass results between assigned roles.
-- **Reliable background automation.** Provider panes keep working when not focused; rejected back-to-back sends retry once and permanent failures surface clearly.
-- **Conversation-first workspace.** The transcript can expand across the window, while provider chips keep the live page and current reading position easy to identify.
-- **Six presets, five stable modes.** Free, Debate, Consult, Coding, Roundtable, and the additional Brainstorm preset built on the frozen workflow runtime.
-- **Configurable roles.** Four-role defaults assign ChatGPT, Claude, Gemini, and Grok once each. Sequential roles may reuse a provider; roles that run in parallel must remain distinct.
-- **Configurable provider lineup.** Enable four of the six available providers. The app keeps local sign-in profiles and updates affected workflow roles and targets.
-- **Local continuity.** Start a clean conversation or reopen up to 30 locally stored transcripts. Restored follow-ups receive bounded context from that same session only.
-- **Readable, faithful output.** Safe semantic Markdown supports headings, nested lists, links, quotes, fenced code, and scrollable tables while preserving math source. Image-only ChatGPT responses can also complete.
-- **Reproducible work.** Opt-in snapshots with frozen privacy tiers, replay, checkpoints, Markdown export, provider diagnostics, and a 2,000-event deduplicated in-memory log remain available.
-- **Independent interface and response languages.** The UI supports Simplified Chinese, Traditional Chinese, English, Japanese, and German. Auto response language follows an explicit request, then the current question and conversation, using UI language only as fallback.
-- **AI-Sister Commemorative Edition.** The optional four-character theme decorates only app-owned surfaces and never reskins provider pages.
-- **Agent-ready source launch.** Explicit Codex and Claude Code repository Skills can audit prerequisites and launch the local source app without building an installer.
-
-## Workflows
-
-| Preset | Flow | Good for |
-|---|---|---|
-| **Free** | Selected providers answer in parallel | Fast comparison and image prompts |
-| **Debate** | Pro → Con → Judge → Synthesis | Stress-testing a decision or argument |
-| **Consult** | Two independent answers → Review → Final answer | Research and second opinions |
-| **Coding** | Specification → Reviews → v1 → Tests → v2 → Acceptance → Final | Structured software planning and review |
-| **Roundtable** | 5 rounds × 4 seats = 20 contributions | Slow, adversarial convergence on difficult questions |
-| **Brainstorm** | 12 rounds × 4 rotating seats = 48 contributions across five phases | Full-context ideation, a balanced portfolio, and concrete experiments |
-
-Structured workflows preflight every required role. If a provider is unavailable, the app identifies it and lets you open/login, reassign the role, or choose another mode; it never silently substitutes a provider. Standard structured workflows stop on a persistent provider error. Brainstorm instead pauses for an explicit Retry, Skip, or Cancel choice.
-
-Brainstorm is intentionally heavy: keep all four enabled provider sessions authenticated and allow roughly **45 to 90 minutes**. Its 48-contribution recovery path has automated coverage; v1.9.6 does not add a new real-account ChatGPT↔Grok slow-handoff check.
-
-After a workflow finishes, continue from the bottom composer to keep the same app conversation. Choose **New conversation** for clean session context.
-
-## Privacy and security
-
-- No API keys, Multi-AI Chat account, telemetry, analytics, or conversation backend.
-- Prompts go directly to the provider pages you select. Provider services still receive and process them under their own policies.
-- Each provider's cookies and browser profile remain under local app data and are never copied into snapshots or diagnostics.
-- Remote provider webviews are untrusted and receive **zero Tauri permissions**. Only the bundled local control pane can call app commands.
-- Optional adapter updates are data-only JSON, schema-validated, and cannot expand the provider/login/SSO URL scopes bundled with the app.
-- Snapshots are opt-in and local, with the shipped `metadata-only`, `hashes`, `prompt-text`, and `full-local` privacy tiers. There is no automatic full-conversation upload or sharing channel.
-- Debug bundles, Markdown exports, and share/publish actions run only after an explicit user action. Adapter diagnostics exclude page text, input values, cookies, storage, URL queries, and fragments.
-
-Report vulnerabilities privately through [SECURITY.md](./SECURITY.md); never put cookies, tokens, account data, conversations, provider HTML, or local profile files in a public issue. Provider automation regressions can use the **Adapter broken** issue form after you review the in-app diagnostic preview.
-
-## Known limits and verification status
-
-- Provider sites can change without notice. A DOM or login-flow change may temporarily break automatic input, send, or completion detection until an adapter update ships.
-- Provider accounts, subscriptions, quotas, regional availability, terms, and security challenges still apply. The app neither automates nor bypasses them. Claude requires an authenticated account; Gemini may require system-browser guidance for a Google `/sorry` block; Grok challenges must be solved manually in its pane.
-- **Windows x64** has verified packaged launch evidence, but artifacts are unsigned and can trigger SmartScreen.
-- **macOS Apple Silicon** is partially verified. The DMG is ad-hoc signed and not notarized; an earlier real-device report opened the app and logged into ChatGPT, Claude, and Gemini, while Grok remained on Cloudflare. Current Grok recovery still needs a live Apple Silicon retest. There is no Intel artifact.
-- **Linux x86_64** packaging is CI-verified only; there is no current maintainer real-device launch report.
-- The v1.9.6 changes have automated coverage only and have not been retested live. No Chat/Work account was available, and no signed-in Grok page was captured live, so the next live check is a Chat/Work account sending one prompt automatically and a signed-in Grok pane staying Ready. Installed apps pick up the Grok and ChatGPT adapter updates through the adapter update (at startup and every six hours) since 2026-09-30, but the ChatGPT Chat/Work engine changes need v1.9.6. A provider engine that goes silent or wedges while its page is never replaced still waits out the 10-minute inactivity window and the 60-minute absolute cap. Meta stays on `inputStrategy: "default"`. Meta stop, new-session reset, and profile persistence remain unverified, and Grok Heavy was not exercised. Prior Windows packaged-launch evidence, the earlier Apple Silicon ChatGPT/Claude/Gemini login report (Grok remained on Cloudflare), and Linux CI-only packaging remain the current record. There is no new Windows, macOS, or Linux launch check for v1.9.6.
-- Meta AI guest, email/mobile, or Facebook/Instagram sign-in must finish in the Meta pane. A login in another browser cannot return to the app.
-- Snapshots, replay, and checkpoints retain their existing compatibility behavior.
-
-See the evidence-based [compatibility matrix](./docs/COMPATIBILITY.md). CI and automated tests are never presented as proof that a live provider account or real desktop device was exercised.
-
-## Launch from source with Codex or Claude Code
-
-Opening or cloning this repository never executes it. Source launch does execute the trusted checkout, JavaScript dependency lifecycle scripts, and Rust build scripts/procedural macros, so review the repository first.
-
-The repo includes two explicit local Skills:
-
-- Codex: [`.agents/skills/launch-multi-ai-chat/SKILL.md`](./.agents/skills/launch-multi-ai-chat/SKILL.md): invoke `$launch-multi-ai-chat` in a local Codex app, CLI, or IDE task.
-- Claude Code: [`.claude/skills/launch-multi-ai-chat/SKILL.md`](./.claude/skills/launch-multi-ai-chat/SKILL.md): invoke `/launch-multi-ai-chat` in a local graphical Claude Code session.
-
-The Skills may install only locked project dependencies, build generated code, and start `tauri dev`. They never install/remove host toolchains or global packages, change `PATH` or security settings, build a release installer, read provider credentials, upload receipts, or roll back host changes. Remote/cloud agents cannot display the GUI on your computer. There is intentionally no Docker lane.
-
-Common prerequisites are **Node.js ^22.13.0 || >=24.0.0**, pnpm/Corepack, stable Rust, and the [Tauri 2 platform prerequisites](https://v2.tauri.app/start/prerequisites/). The first Rust build can take several minutes. The versioned contract is in [`agent-release.json`](./agent-release.json) and [`docs/AGENT-READY-SOURCE-RELEASE.md`](./docs/AGENT-READY-SOURCE-RELEASE.md).
-
-## Development
-
-The control pane architecture is divided into three primary modules. See the [API Reference](./docs/API_REFERENCE.md) for detailed specifications, parameter types, and developer usage examples. Examples in the API reference assume a module running directly under `src/`.
-
-### 1. Host API (`src/host`)
-The `host` module provides a secure, typed proxy bridging the React frontend to the Tauri backend. It is the **only** module authorized to call `invoke` and `listen`.
-- Controls webview lifecycles (create, destroy, show, hide, dock).
-- Dispatches raw commands directly to providers (e.g., `host.provider.send`, `host.provider.fill`, `host.provider.newSession`).
-- Reads configuration from the local `settings.json` via Tauri.
-
-### 2. Automation Bridge (`src/bridge`)
-The `bridge` module manages the internal message bus and asynchronous communication with isolated provider webviews.
-- Ingests native `document.title` events (lightweight STATUS_REPORT hints).
-- Executes polling mechanisms (`startBridgePull`) to retrieve authoritative payloads via callbacks (`RESPONSE_CHUNK` and `RESPONSE_DONE`).
-- Distributes internal React state updates securely, stripping any embedded policies to protect downstream prompts.
-
-### 3. Workflow Engine (`src/workflow`)
-The `workflow` module orchestrates all multi-provider interactions through `runWorkflow` and its underlying graph-based executor.
-- Enforces strict sequential or parallel dependency chains (Free, Debate, Consult, Coding, Roundtable, Brainstorm).
-- Injects standard human-confirm checkpoints (`FILL_DRAFT`) between automated turns.
-- Generates and writes `ExecutionSnapshot` records to disk for the Replay timeline and diagnostics bundle.
+Requires Node.js `>=22`, pnpm, stable Rust, and [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/):
 
 ```sh
-corepack enable # only if pnpm is unavailable
+corepack enable
 pnpm install --frozen-lockfile
-pnpm verify
 pnpm tauri dev
 ```
 
-Useful lifecycle checks:
+More docs: [Compatibility Matrix](./docs/COMPATIBILITY.md) · [Spec](./docs/SPEC.md) · [Architecture](./docs/ARCHITECTURE.md) · [Security](./SECURITY.md)
 
-```sh
-node scripts/agent/doctor.mjs --json
-node scripts/agent/launch.mjs --dry-run --json
-node scripts/agent/launch.mjs --wait --timeout-ms 600000 --json
-node scripts/agent/status.mjs --json --lines 80
-node scripts/agent/stop.mjs --json
-```
+---
 
-Only the current run's identity-verified `[MAC_AGENT] READY control-pane` marker means the source app is ready. Runtime state and before/after audit receipts stay in ignored `.agent-runtime/` and are not uploaded automatically. `pnpm tauri build` creates packages for the current platform.
+## Acknowledgements
 
-Read the [specification](./docs/SPEC.md), [architecture](./docs/ARCHITECTURE.md), [release guide](./docs/RELEASE.md), [source-launch contract](./docs/AGENT-READY-SOURCE-RELEASE.md), and [contributing guide](./CONTRIBUTING.md) before changing behavior. Adapter changes must preserve schema and URL boundaries.
-
-## Project and credits
-
-Multi-AI Chat Desktop is MIT-licensed software created by **Ted Huang / TED-H** ([TED@TED-H.com](mailto:TED@TED-H.com), [ted-h.com](https://ted-h.com)) and sponsored by [AI-Sister.com](https://ai-sister.com). The commemorative artwork is included with project-specific permission and is not independently offered under the MIT software license; see its [artwork notice](./src/assets/themes/ai-sister/NOTICE.md).
-
-Contributor thanks:
-
-- [Rumi-3653](https://github.com/Rumi-3653) contributed the ChatGPT v7 logged-out detector repair in [#78](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/78).
-- [George Ku (`@ufgeorge`)](https://github.com/ufgeorge) reported the provider-limit Brainstorm interruption in [#80](https://github.com/TED-H-com/multi-ai-chat-desktop/issues/80), leading to the v1.8.6 recovery flow.
-- [Dave Tseng (`@DaveTseng2019`)](https://github.com/DaveTseng2019) contributed the `v1.3.1` overlay reliability fix; detailed reproductions and proposals in [#10](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/10), [#11](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/11), and [#12](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/12); serializer regression tests in [#14](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/14); Grok challenge and expanded-focus work in [#39](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/39) and [#40](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/40); and the full-width transcript with scroll-linked provider focus in [#51](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/51).
-- [CE Lin (`@ChingEnLin`)](https://github.com/ChingEnLin) provided the provider-status report in [#41](https://github.com/TED-H-com/multi-ai-chat-desktop/issues/41) and contributed ChatGPT, Gemini, and Grok adapter repairs in [#42](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/42).
-- Windows and macOS users shared reproducible reports and sanitized debug logs that improved first-launch packaging, provider automation, session continuity, and release verification.
-
-Issues and pull requests are welcome within the frozen maintenance scope. Please use [GitHub Issues](https://github.com/TED-H-com/multi-ai-chat-desktop/issues) for reproducible non-security bugs and maintenance questions.
+This repository is extensively expanded from [TED-H-com/multi-ai-chat-desktop](https://github.com/TED-H-com/multi-ai-chat-desktop) (MIT License). Thanks to the original author **Ted Huang / TED-H** and all upstream contributors.

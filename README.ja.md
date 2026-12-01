@@ -2,180 +2,140 @@
 
 [简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · **日本語** · [Deutsch](./README.de.md)
 
-一度質問するだけで、ログイン済みの複数のAI Webセッションが回答を出し、互いにレビューしながら結果を磨きます。**設定でChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包、千問から1〜9件を自由に選べます。** Multi-AI Chat Desktopは、Tauri 2製のマルチAIワークフローハブです。
+**APIキー不要**のマルチAI協働デスクトップクライアントです。Web版でログイン済みのAIアカウントをそのまま再利用し、1つの質問で複数のAIから**同時に回答**を得たり、ワークフローに沿って**討論・相互レビュー・コーディング・結論の統合**を行えます。
 
-[**公式サイトを見る →**](https://ted-h-com.github.io/multi-ai-chat-desktop/?lang=ja) · [v1.9.8をダウンロード](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8) · [すべてのリリース](https://github.com/TED-H-com/multi-ai-chat-desktop/releases) · MIT · APIキー不要 · アナリティクスなし
+> **ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、Doubao（豆包）、Qwen（千问）、Wenxin（文心一言）、Mistral** の計 **11 種類の AI** に対応。設定から **1〜11 社** を自由に有効化できます。
 
-> このアプリは、普段利用しているプロバイダーのWebページを自動操作します。プロバイダー側のUI変更でアダプターが一時的に動かなくなる場合があり、自動操作には各サービスの利用規約が適用されることがあります。利用権限のあるアカウントとコンテンツだけを使用してください。ログイン、契約、年齢、利用上限、セキュリティ確認を回避する機能はありません。
+[最新リリースをダウンロード](https://github.com/godheart1982-ops/multi-ai-chat-desktop/releases) · [アップストリーム](https://github.com/TED-H-com/multi-ai-chat-desktop) · [MIT ライセンス](./LICENSE)
 
-> このフォークには、Kimi・DeepSeek・豆包・千問のWeb版、1〜9件の自由なAI選択、設定可能なマルチソース相談（2〜4件の並列初期回答・レビュー切替）、簡体字中国語、および互換性修正が含まれます。詳細は[このフォークの更新内容（英語）](./README.en.md#recent-changes-in-this-fork)を参照してください。下記のv1.9.8インストーラーは上流のリリースです。
+---
 
-## まずインストール
+## 主な特徴
 
-現在の安定版は[**v1.9.8ダウンロードページ**](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8)から入手できます。
+- **APIキー不要、Webアカウントをそのまま利用**：各AI公式サイトのログイン状態（無料プラン・有料プラン問わず）をそのまま利用できるため、追加のAPI課金は不要です。
+- **1〜11社のAIを自由に組み合わせ**：グローバルおよび中国主要モデル（ChatGPT / Claude / Gemini / Grok / Meta AI / Kimi / DeepSeek / 豆包 / 千问 / 文心一言 / Mistral）に対応。ローカルのログイン状態を保持したまま随時切り替え可能です。
+- **6種類の協働ワークフローと柔軟な席数設定**：並列質問、マルチ相談、4者討論、開発コーディングループ、複数ラウンド円卓討論、12ラウンド・ブレインストーミングまで、「設定 → ワークフロー役割」で席数と担当AIを自由にカスタマイズできます。
+- **長文コンテキストを欠損させない（ネイティブ文書添付対応）**：複数ラウンドの履歴や最終まとめが長文になっても、ChatGPT / Kimi / Gemini などの `.txt`・ドキュメント添付機能に自動対応し、全文脈を保持して送信します。
+- **図表・画像のインライン表示とエクスポート**：AIが出力する **Mermaid フローチャート／マインドマップ**、**SVG チャート**、**インライン画像** を会話画面にそのまま描画。ローカル履歴の復元やMarkdown一括エクスポートにも対応します。
+- **複数ラウンドの耐障害性**：全モードで単一席のエラー自動スキップとサーキットブレーカー（一時的なタイムアウトは次ラウンドで再試行）に対応。さらに Gemini 特有の定型拒否応答も自動リトライし、一部サービスの不調で全体が止まるのを防ぎます。
+- **快適な操作性**：回答言語の個別指定、新規チャット時のモード維持、プロバイダーカード上での現在の役割バッジ表示（先答 A / レビュー / まとめ / 席 1 など）を備えています。
 
-| プラットフォーム | ダウンロード | 初回起動時の注意 |
+---
+
+## クイックスタート（Windows）
+
+### 1. ダウンロードと起動
+[Releases ページ](https://github.com/godheart1982-ops/multi-ai-chat-desktop/releases) から最新の **Windows x64 ポータブル版（`*-windows-x64-portable.zip`）** をダウンロードします：
+1. 任意のフォルダに展開し、`multi-ai-chat-desktop.exe` をダブルクリックするだけで起動します（インストール不要）。
+2. Windows SmartScreen の警告が表示された場合は「詳細情報 → 実行」をクリックしてください（ポータブル版は商用コード署名を行っていません）。
+3. Microsoft Edge WebView2 が必要です（Windows 10/11 では通常プリインストール済み）。
+
+> **アップグレードについて**：各AIのログイン情報やアプリ設定はローカルのユーザーデータディレクトリに保存されます。新しいポータブル版を展開して上書きするだけで、**すべてのログイン状態と設定が自動的に引き継がれます**。
+
+### 2. 使いたいAIにログイン
+1. 右上の **設定 → 有効なAI** を開き、使用したいAIを選択します（1〜11社、初期設定は ChatGPT / Claude / Gemini / Grok）。
+2. 左側の「AI接続」エリアで各カードをクリックし、内蔵Webビュー内でアカウントにログインします。
+3. カードが緑色の **「準備完了」** になれば利用可能です。
+
+### 3. モードを選んで質問する
+- 手軽に回答を比較したい → **フリーモード**
+- 事実確認・ハルシネーション対策 → **マルチ相談（Consult）**
+- 重要な意思決定・トレードオフ比較 → **円卓討論（Roundtable）**（推奨：3ラウンド＋最終まとめ）または **討論（Debate）**
+- 設計・実装・レビュー・テスト → **コーディング（Coding）**
+- 0から1のアイデア創出・検証 → **ブレインストーミング（Brainstorm）**
+
+---
+
+## ワークフローモード詳細
+
+| モード | 席数・ラウンド | 適した用途 |
 |---|---|---|
-| **Windows 10/11 x64** | `x64-setup.exe` またはportable `.zip` | 署名されていないため、SmartScreenの警告が出る場合があります。通常WebView2は導入済みで、ない場合はインストーラーが取得できます。 |
-| **macOS Apple Silicon** | `aarch64.dmg` | Ad-hoc署名済みですが、Appleのnotarizationは未実施です。Intel版はありません。初回は下記の手順に従ってください。 |
-| **Linux x86_64** | `.AppImage` | `chmod +x Multi-AI*.AppImage` を実行してください。Ubuntu 22.04／Debian 12以降を推奨します。 |
+| **フリーモード** | 選択したAIが並列回答（1〜11社） | 回答の素早い比較、日常的な質問 |
+| **マルチ相談** | 2〜4席で並列初答 → 任意レビュー → 最終まとめ | 調査・ファクトチェック・多角的検証 |
+| **討論** | 4〜6席（賛成・反対 各1〜2席 → 審判 → まとめ） | 論点の検証、メリット・デメリット比較 |
+| **コーディング** | 4〜6席、8〜10ステップの開発ループ | アーキテクチャ設計、実装、レビュー、テスト |
+| **円卓討論** | 2〜6席 × 2〜5ラウンド（任意の最終まとめ席） | 複雑なテーマの多ラウンド深掘り・収束 |
+| **ブレインストーミング** | 専用 2〜6席 × 12ラウンド（5フェーズ＋任意の最終まとめ席） | 0→1 の発散・絞り込み・検証 |
 
-初回は各プロバイダーのpaneを開き、実際のプロバイダーページでログインします。認証情報とcookieはプロバイダーごとに分離されたローカルWebView profileに残り、Multi-AI Chat Desktopがパスワードを尋ねることはありません。
+### 1. マルチ相談（Consult、3〜6席）
+**設定 → ワークフロー役割 → マルチ相談** で並列初答の人数（2〜4名）とレビュー有無を調整できます：
+1. **並列初答（先答 A / B / C / D）**：2〜4社のAIが互いに影響されず独立して回答します。
+2. **レビュー** *(任意)*：各回答の正確性を検証し、主要な相違点・抜け漏れ・誤りを指摘して補完します。
+3. **まとめ**：すべての初答とレビューを統合し、最終的な完全回答を提示します。
 
-実験的なMeta AIでは、ゲスト、メール／携帯、またはFacebook／Instagramのログインを**Metaペイン内**で完了してください。別のブラウザでログインしても、隔離されたapp profileには戻りません。
+### 2. 討論（Debate、4〜6席）
+**設定 → ワークフロー役割 → 討論** で「賛成 第2討論」「反対 第2討論」を有効化できます：
+1. **賛成（第1討論）**：支持・賛成の立場から最も強い論拠を提示します。
+2. **反対（第1討論）**：賛成側の主張に反論し、論理の穴や盲点を指摘します。
+3. **賛成（第2討論）** *(任意)*：反対側の指摘に応答し、新たな根拠と視点を補強します。
+4. **反対（第2討論）** *(任意)*：賛成側の核心と最新応答に対して反例・リスクを含めて深掘り反論します。
+5. **審判**：中立の立場から各論拠の強弱、暗黙の前提、本質的な対立点を整理します。
+6. **まとめ**：全議論と審判の評価を統合し、最終結論を導きます。
 
-### macOSでの初回起動
+### 3. コーディング（Coding、4〜6席、8〜10ステップ）
+**設定 → ワークフロー役割 → コーディング** で「第2レビュー（セキュリティ／性能）」「第2テスト（境界／異常系）」を追加できます：
+1. **設計（Planner）**：要件境界、技術選定、ファイル構成、インターフェース、疑似コードを含む仕様を作成。
+2. **仕様レビュー（Reviewer）**：仕様の論理漏れ、境界条件の欠落、設計リスクを厳密に精査。
+3. **初版実装（Coder v1）**：仕様とレビュー結果を踏まえ初版コードを実装。
+4. **コードレビュー（Reviewer）**：Critical / Major / Minor 別に問題点と修正案を提示。
+5. **セキュリティ・性能レビュー（Reviewer 2）** *(任意)*：脆弱性、競合状態、ボトルネック、結合度リスクを深掘り。
+6. **テスト分析（Tester）**：正常系・境界値・異常系・並行処理のテストケースとテストコードを作成。
+7. **境界・異常系テスト（Tester 2）** *(任意)*：極端な入力、障害復旧、再入性、リグレッションリスクに特化。
+8. **改訂実装（Coder v2）**：すべてのレビューとテスト指摘を反映した v2 コードを作成。
+9. **要件受入確認（Planner）**：元要件と設計仕様に照らして v2 コードを検証。
+10. **最終納品（Coder Final）**：受入フィードバックを反映し、すぐ使える最終コードと説明を出力。
 
-1. 古い `v1.0.0` があれば削除し、現在のDMGを開いてアプリを「**アプリケーション**」へ移動します。
-2. 一度アプリを開こうとします。
-3. 約1時間以内に「**システム設定 → プライバシーとセキュリティ**」を開き、「セキュリティ」までスクロールして「**このまま開く**」を選び、確認します。
+### 4. 円卓討論（Roundtable、2〜6席 × 2〜5ラウンド＋任意の最終まとめ席）
+弁証法的スパイラルに沿った5フェーズで構成され、**設定 → ワークフロー役割 → 円卓討論** で席数・ラウンド数・最終まとめ席を自由に設定できます：
+- **オープニング立論**：独自の切り口から立場・根拠・境界条件を深く提示。
+- **クロス質問**：他者の最も弱い1〜2点に反論しつつ、妥当な点を認め新たな視点を追加。
+- **攻防深化**：前ラウンドの疑問に直接応答し、納得した点は修正しつつ核心を強化。
+- **核心収束**：合意点と本質的な対立点を構造化し、維持する立場の理由を明確化。
+- **真理の抽出（最終ラウンド）**：立場の変化を述べ、テーマの核心と未解決課題を整理。
+- **最終まとめ席** *(任意)*：指定したAI（議論に参加していない外部視点のAIを推奨）が全記録を統合し、合意事項・トレードオフ・実行計画・リスクを出力。
 
-Ad-hoc署名はbundleの完全性を守り、`v1.0.0` で発生した誤った「アプリが壊れています」判定を防ぎます。ただし、この例外を完全になくせるのはDeveloper ID署名とnotarizationだけです。管理対象Macでは利用者による例外指定が禁止されている場合があります。
+ラウンド数ごとのフェーズ対応（**通常は 3ラウンド＋最終まとめ推奨、重要課題は 5ラウンド**）：
+- **2ラウンド**：オープニング立論 → 真理の抽出
+- **3ラウンド**：オープニング立論 → クロス質問 → 真理の抽出
+- **4ラウンド**：オープニング立論 → クロス質問 → 攻防深化 → 真理の抽出
+- **5ラウンド**：オープニング立論 → クロス質問 → 攻防深化 → 核心収束 → 真理の抽出
 
-Windows portable版にはアプリ内更新UIがありません。[GitHub Releases](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/latest)から手動で更新してください。インストール版は新しいリリースを確認してダウンロードページを開けますが、アプリ自身が更新をダウンロード／インストールすることはありません。
+### 5. ブレインストーミング（Brainstorm、専用 2〜6席 × 12ラウンド＋任意の最終まとめ席）
+**設定 → ワークフロー役割 → ブレインストーミング** で専用の2〜6席と最終まとめ席を設定できます。毎ラウンドで先頭発言AIをローテーションし、異なる思考レンズ（実用実行 / 長期システム影響 / 異分野融合 / 逆張り・エッジ / エコシステム活用 / 最短検証）を割り当てます：
+- **フェーズ 1・定義と洞察（1〜2ラウンド）**：HMW（「どうすれば〜できるか」）で問いを再定義（R1）、ユーザー・課題・情報ギャップを分解（R2）。
+- **フェーズ 2・徹底発散（3〜6ラウンド）**：判断保留の大量発想（R3）、制約を外した大胆案（R4）、異業種アナロジー（R5）、前提反転とエッジユーザー視点（R6）。
+- **フェーズ 3・結合と具体化（7〜8ラウンド）**：「Yes, and」によるハイブリッド強化（R7）、体験フローとローファイ試作案の具体化（R8）。
+- **フェーズ 4・分類と選定（9〜10ラウンド）**：クラスタリングと有望な異端案の保持（R9）、バランス重視の候補ポートフォリオ選定（R10）。
+- **フェーズ 5・検証と意思決定（11〜12ラウンド）**：テスト可能なコンセプトブリーフ作成（R11）、意思決定向けの優先順位付け（本命1案＋大胆案1案＋最初の3検証ステップ）（R12）。
+- **最終まとめ席** *(任意)*：第12ラウンドの全席の提案を改変せず構造化統合し、最終判断しやすい形にまとめます。
 
-## v1.9.8 の更新内容
+> ワークフロー完了後も下部の入力欄からそのまま追加質問が可能です。「新規チャット」を押すと現在のモードを維持したまま新しいコンテキストを開始します。
 
-- **ChatGPTの回答を保持** 対応するユーザーメッセージの要素がない場合でも、取得済みの有効な回答を送信確認エラーで置き換えません。過去の回答やプロンプトの反復は引き続き除外します。
-- **Claudeの回答本文を取得** Claude adapter v5はCDS回答レイアウトに対応し、従来のselectorも保持します。ログイン済み実サイトでの再テストは未完了です。
-- **次の回答を保護** 前のターンや再読み込み前のページから遅れて届いた確認やコールバックが、次の回答を消去・停止する問題を修正しました。
-- **プライバシーと依存関係の保守** 診断のAPI keyフィールドをマスクし、脆弱な依存関係を更新しました。更新確認は現在のrepositoryを使用します。
+---
 
-エンジンとブリッジの修正にはデスクトップ更新が必要です。adapterの更新だけでは適用されません。WindowsとApple Siliconの起動・ログイン再テストは未完了です。
+## よくある質問とプライバシー
 
-[v1.9.8 リリースノート](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8)
+- **データが第三者サーバーに送信されますか？** いいえ。本アプリは完全にローカルで動作し、質問は各AI公式サイトへ直接送信されます。Cookie やプロファイルもローカルに分離保存されます。
+- **ロボット認証（CAPTCHA）やログイン切れが出た場合は？** 左側の該当AIカードをクリックして内蔵Webビューを開き、手動で認証または再ログインすれば続行できます。
+- **ローカル履歴とエクスポート**：直近30件の会話をローカルに自動保存し、いつでも閲覧やMarkdownエクスポート（Mermaid / SVG図表・画像含む）が可能です。
+- **アカウント・地域制限**：各AI公式サイトの会員プラン、利用上限、ネットワーク・地域制限はそのまま適用されます。
 
-## v1.9.6の主な変更
+---
 
-- **ChatGPTのChat/Workレイアウト。** 一部のChatGPTアカウントでは、会話を追うためにアプリが使っていた目印がない、より新しいページレイアウトになります。アプリはメッセージバブルから送信を確認し、最終回答だけを読み、回答のアクション行が出るまで待ってから完了します。自分のメッセージ上のコントロールは、完了した回答には数えません。
-- **未ログインのGrokはSign inを表示する。** 匿名のgrok.comはSign in／Sign upをリンクとして表示し、送信ボタンも残るため、ペインは以前Readyと表示していました。今はホームページでも、送信後のGrokのサインアップpaywallでも、Sign inと表示します。
-- **ChatGPTの新しいcomposer。** ChatGPTのProseMirror composerは、入力とReadyのために認識されます。
-- **置き換わったページはstepを失敗させる。** providerを待っているstepは、そのproviderのページが途中で置き換わると失敗し、timeoutまで静かに待たなくなります。検出は新しいbootIdです。promptは置き換わったページへ再送しません。元の送信が届いていた場合、再送は二重送信になり得るためです。
-- **composer fillを計測する。** 付帯の `STATUS_REPORT` フィールド `fill`、`fillChars`、`fillMs` が載せるのは文字数だけです。prompt本文はpayloadにもevent logにも入りません。
-- **ChatGPTの返信がアプリに届く。** ChatGPTがあなたのメッセージを折りたたまれたturnに置き換えると、captureが固定していたanchorはページから離れます。Captureは採用済みのanchorを保持し、離脱したanchorは無視し、生成を観測した後はanchorのない返信も読めます。画面上で完了した返信は、step timeoutを待たなくなります。
-- **Metaの送受信を確認。** v1.9.3のWindows実行で、Meta AIを通じてRoundtableの発言を2件完了しました。Stop、new-session reset、profile persistenceは未検証のままです。
-- **Metaログインを認識。** 表示されて編集できる入力欄があればログイン済みです。ログインボタンやinertな欄が残っていても同じです。
-- **Metaログインはペイン内。** Facebook／Instagramのログインはアプリ内で完了します。別のブラウザでログインしても、隔離されたMeta profileには戻れません。
-- **Grok Heavy再開時のタイマー。** stopが復元して生成が続き、中間回答のテキストが変わらない場合、古い静穏タイマーを取り消して生成終了を待ちます。
-- **任意のMeta AIスタンバイ。** 選択肢は5、同時に有効なのは4つ。従来の4つがデフォルトのまま、Settingsで1つだけ入れ替えできます。Profileは保持され、roleとtargetsは現在の4つに修復されます。
-- **Portraitと診断。** Meta AI専用のportraitがあります。Event logとdebug bundleはpromptや返信を保存せず、Meta AIとして表示します。
+## ソースコードからの実行
 
-詳細は[リリースノート](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.6)をご覧ください。
-
-## Desktopとブラウザー拡張のどちらを選ぶ？
-
-| | **Desktop（このrepo）** | [**ブラウザー拡張**](https://ted-h-com.github.io/multi-ai-chat/?lang=ja) |
-|---|---|---|
-| 最適な用途 | 完全なガイド付きworkflow、実プロバイダーのfocus表示、local session、snapshot／replay、ローカルテキストファイル | Chromeと既存のプロバイダータブ内で軽量に利用 |
-| 実行方式 | プロバイダーごとに独立したローカルprofileを持つTauriアプリ | Chrome Side Panelと通常のブラウザータブ |
-| インストール | Windows、Apple Silicon macOS、Linux向けrelease | [Chrome ウェブストア](https://chromewebstore.google.com/detail/multi-ai-chat/nomhpmmhkmolkmpkjfeainjoifkipdah)、承認済みアップデートは自動適用 |
-| 共通する核 | APIキー不要、実際のログイン済みWebページ、複数プロバイダー連携 | APIキー不要、実際のログイン済みWebページ、複数プロバイダー連携 |
-
-専用ワークスペースと完全なローカルworkflow機能が必要ならDesktop、すべてをChrome内で完結したいなら拡張版が適しています。
-
-## Desktop版に含まれるもの
-
-- **1つの質問から連携した回答へ。** 選択したプロバイダーへ並列送信するか、構造化workflowで割り当て済みrole間に結果を受け渡します。
-- **信頼性の高いバックグラウンド自動操作。** Focusしていないprovider paneも動作し、直前の完了直後に拒否された送信は1回再試行、恒久的な失敗は明示します。
-- **会話中心のワークスペース。** Transcriptを画面全体へ拡大でき、provider chipで実ページと現在の読書位置を識別できます。
-- **6プリセット、5つの安定モード。** Free、Debate、Consult、Coding、Roundtableと、凍結済みruntime上に追加されたBrainstorm presetです。
-- **Roleを設定可能。** 4-roleの初期設定ではChatGPT、Claude、Gemini、Grokを1回ずつ使います。順次roleは同じプロバイダーを再利用できますが、並列roleは別々である必要があります。
-- **有効にするAIを選択。** 6つのうち4つを選びます。切り替えてもログイン情報は保持され、影響を受ける役割と送信先は更新されます。
-- **ローカルで会話を継続。** 新しい会話を始めるか、このPCだけに保存された最大30件のtranscriptを再開できます。再開後のfollow-upには同じsessionの限定的な文脈だけが渡ります。
-- **読みやすく忠実な出力。** 安全なsemantic Markdownで見出し、ネストしたlist、link、quote、fenced code、数式source、横scroll可能なtableを保持します。ChatGPTの画像のみの回答も完了できます。
-- **再現可能な作業。** Opt-in snapshotと固定済みprivacy tier、replay、checkpoint、Markdown export、provider診断、重複除去された2,000件のin-memory logを利用できます。
-- **UI言語と回答言語を分離。** UIは簡体字中国語、繁體中文、English、日本語、Deutschに対応。回答言語Autoは明示指定、現在の質問、会話の順に従い、UI言語は最後のfallbackにだけ使います。
-- **AI-Sister 4キャラクター記念版。** 任意のThemeはアプリ所有のUIだけを装飾し、第三者のprovider pageを変更しません。
-- **Agent-ready source launch。** 明示的なCodex／Claude Code repo Skillで、installerをbuildせず前提条件を監査し、ローカルsource appを起動できます。
-
-## Workflows
-
-| プリセット | 流れ | 適した用途 |
-|---|---|---|
-| **Free** | 選択したAIが並列回答 | すばやい比較と画像prompt |
-| **Debate** | 賛成 → 反対 → 判定 → 統合 | 意思決定や主張のstress test |
-| **Consult** | 2つの独立回答 → Review → 最終回答 | 調査とsecond opinion |
-| **Coding** | 仕様 → Reviews → v1 → Tests → v2 → Acceptance → Final | 構造化されたソフトウェア計画とreview |
-| **Roundtable** | 5ラウンド × 4席 = 20件の発言 | 難しい問いを対立も含めて慎重に収束 |
-| **Brainstorm** | 12ラウンド × 4つの交代席 = 48件、5段階 | 全文脈を使う発想、バランスのよい案、具体的な実験 |
-
-構造化workflowは開始前に必要な全roleを確認します。利用できないプロバイダーがあれば、その名前を示し、open／login、role再割り当て、別modeへの切り替えを案内します。暗黙のプロバイダー置換はしません。通常の構造化workflowは継続するprovider errorで停止し、Brainstormだけは再試行・スキップ・キャンセルの明示選択まで一時停止します。
-
-Brainstormは意図的に最も重いpresetです。標準の4 provider sessionをすべてログイン済みにし、約 **45〜90分** を見込んでください。48件の復旧経路には自動テストがあります。v1.9.6では実アカウントによるChatGPT↔Grokの遅いハンドオフ確認は新たに実施していません。
-
-Workflow完了後は画面下のcomposerから同じapp conversationを続けられます。文脈を一新する場合は「**新しい会話**」を選んでください。
-
-## プライバシーとセキュリティ
-
-- APIキー、Multi-AI Chatアカウント、telemetry、analytics、独自の会話backendはありません。
-- Promptは選択したprovider pageへ直接送られます。各providerは自身のpolicyに従って受信・処理します。
-- Providerごとのcookieとbrowser profileはローカルapp dataに留まり、snapshotや診断へコピーされません。
-- Remote provider webviewは信頼しないcontentとして扱われ、**Tauri権限は0**です。App commandを呼べるのはbundled local control paneだけです。
-- 任意のadapter updateはdata-only JSONで、schema検証され、app同梱のprovider／login／SSO URL範囲を拡張できません。
-- Snapshotはopt-inでローカル保存され、既存の `metadata-only`、`hashes`、`prompt-text`、`full-local` privacy tierを使います。会話全文の自動uploadや共有channelはありません。
-- Debug bundle、Markdown export、share／publishは利用者の明示操作でのみ実行されます。Adapter診断からはページ本文、入力値、cookie、storage、URL query／fragmentが除外されます。
-
-脆弱性は [SECURITY.md](./SECURITY.md) に従って非公開で報告し、公開Issueへcookie、token、アカウント情報、会話、provider HTML、local profileを載せないでください。Provider自動操作のregressionは、アプリ内diagnostic previewを確認してから **Adapter broken** issue formで報告できます。
-
-## 既知の制限と検証状況
-
-- Provider siteは予告なく変わります。DOMやlogin flowの変更により、adapter更新まで自動入力、送信、完了検出が一時的に動かない場合があります。
-- Provider account、契約、quota、地域、規約、security challengeはそのまま適用され、アプリは自動化も回避もしません。Claudeはaccount login必須、GeminiのGoogle `/sorry` blockはsystem browserの案内が必要な場合があり、Grok challengeはpane内で手動完了する必要があります。
-- **Windows x64** はpackaged launchの検証実績がありますが、未署名artifactがSmartScreenを表示する場合があります。
-- **macOS Apple Silicon** は部分検証です。DMGはad-hoc署名済み・notarize未実施です。以前の実機報告ではアプリを開きChatGPT、Claude、Geminiへloginできましたが、GrokはCloudflareで停止しました。現在のGrok復旧もApple Siliconでlive retestが必要です。Intel artifactはありません。
-- **Linux x86_64** はCI packagingのみ検証済みで、maintainerによる新しい実機起動報告はありません。
-- v1.9.6の変更は自動テストのカバーのみで、live再テストしていません。Chat/Workアカウントは用意できず、ログイン済みのGrokページもliveで記録していません。次のlive確認は、Chat/Workアカウントがpromptを1件自動送信することと、ログイン済みのGrokペインがReadyのままであることです。インストール済みアプリは2026-09-30以降、adapter update（起動時と6時間ごと）を通じてGrokとChatGPTのadapter更新を受け取ります。ただしChatGPT Chat/Workのengine変更にはv1.9.6が必要です。providerのengineが無言または固まり、ページが置き換わらない場合、そのstepはこれまで通り10分の非活動ウィンドウと60分の絶対上限まで待ちます。Metaは `inputStrategy: "default"` のままです。Metaのstop、new-session reset、profile persistenceは未検証のままで、Grok Heavyは実行していません。以前のWindows packaged launch証拠、以前のApple SiliconでのChatGPT／Claude／Gemini login報告（GrokはCloudflareで停止）、LinuxのCI packagingのみ、が現在の記録です。v1.9.6に新しいWindows、macOS、Linuxの起動チェックはありません。
-- Meta AIのゲスト、メール／携帯、またはFacebook／InstagramログインはMetaペイン内で完了する必要があります。別のブラウザでログインしてもappには戻れません。
-- スナップショット、リプレイ、チェックポイントの既存の互換性は維持されます。
-
-根拠は[互換性マトリクス](./docs/COMPATIBILITY.md)をご覧ください。CIや自動テストを、実際のprovider accountやdesktop deviceを操作した証拠として扱うことはありません。
-
-## CodexまたはClaude Codeからsource起動
-
-このrepoを開く／cloneするだけでコードが実行されることはありません。Source launchでは、信頼したcheckout、JavaScript dependency lifecycle scripts、Rust build scripts／procedural macrosが実行されるため、先にrepoをreviewしてください。
-
-Repoには明示的に呼び出す2つのlocal Skillがあります。
-
-- Codex：[`.agents/skills/launch-multi-ai-chat/SKILL.md`](./.agents/skills/launch-multi-ai-chat/SKILL.md)：local Codex app／CLI／IDE taskで `$launch-multi-ai-chat` を実行。
-- Claude Code：[`.claude/skills/launch-multi-ai-chat/SKILL.md`](./.claude/skills/launch-multi-ai-chat/SKILL.md)：local graphical Claude Code sessionで `/launch-multi-ai-chat` を実行。
-
-Skillが行えるのはlocked project dependencyのinstall、generated codeのbuild、`tauri dev` の起動だけです。Host toolchain／global packageのinstall・remove、`PATH`／security settingの変更、release installerのbuild、provider credentialの読み取り、receiptのupload、host変更のrollbackは行いません。Remote／cloud agentはあなたのPCにGUIを表示できず、Docker laneは意図的に用意していません。
-
-共通の前提条件は **Node.js ^22.13.0 || >=24.0.0**、pnpm／Corepack、stable Rust、[Tauri 2の各platform prerequisites](https://v2.tauri.app/start/prerequisites/)です。最初のRust buildには数分かかる場合があります。Versioned contractは [`agent-release.json`](./agent-release.json) と [`docs/AGENT-READY-SOURCE-RELEASE.md`](./docs/AGENT-READY-SOURCE-RELEASE.md) にあります。
-
-## 開発
+Node.js `>=22`、pnpm、安定版 Rust、および [Tauri 2 の前提環境](https://v2.tauri.app/start/prerequisites/) が必要です：
 
 ```sh
-corepack enable # pnpmがない場合のみ
+corepack enable
 pnpm install --frozen-lockfile
-pnpm verify
 pnpm tauri dev
 ```
 
-よく使うlifecycle check：
+開発ドキュメント：[互換性マトリクス](./docs/COMPATIBILITY.md) · [仕様](./docs/SPEC.md) · [アーキテクチャ](./docs/ARCHITECTURE.md) · [セキュリティ](./SECURITY.md)
 
-```sh
-node scripts/agent/doctor.mjs --json
-node scripts/agent/launch.mjs --dry-run --json
-node scripts/agent/launch.mjs --wait --timeout-ms 600000 --json
-node scripts/agent/status.mjs --json --lines 80
-node scripts/agent/stop.mjs --json
-```
+---
 
-Source appがreadyであることを示すのは、現在runのidentity検証済み `[MAC_AGENT] READY control-pane` markerだけです。Runtime stateとbefore／after audit receiptはgitignored `.agent-runtime/` にだけ残り、自動uploadされません。`pnpm tauri build` は現在のplatform向けpackageを作成します。
+## 謝辞
 
-動作を変更する前に[仕様](./docs/SPEC.md)、[アーキテクチャ](./docs/ARCHITECTURE.md)、[リリースガイド](./docs/RELEASE.md)、[source-launch contract](./docs/AGENT-READY-SOURCE-RELEASE.md)、[contributing guide](./CONTRIBUTING.md)を読んでください。Adapter変更はschemaとURL boundaryを維持する必要があります。
-
-## プロジェクトと謝辞
-
-Multi-AI Chat Desktopは **Ted Huang／TED-H**（[TED@TED-H.com](mailto:TED@TED-H.com)、[ted-h.com](https://ted-h.com)）が制作し、[AI-Sister.com](https://ai-sister.com)がスポンサーを務めるMITソフトウェアです。記念版artworkはこのプロジェクト専用の許諾で収録され、ソフトウェアのMIT Licenseで独立利用できるものではありません。[artwork notice](./src/assets/themes/ai-sister/NOTICE.md)をご確認ください。
-
-コントリビューターへの感謝：
-
-- [Rumi-3653](https://github.com/Rumi-3653) は [#78](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/78) でChatGPT v7 logged-out detector修正を提供しました。
-- [George Ku（`@ufgeorge`）](https://github.com/ufgeorge) は [#80](https://github.com/TED-H-com/multi-ai-chat-desktop/issues/80) でprovider上限によるBrainstorm中断を報告し、v1.8.6の復旧flowにつながりました。
-- [Dave Tseng（`@DaveTseng2019`）](https://github.com/DaveTseng2019) は `v1.3.1` のoverlay信頼性修正、[#10](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/10)・[#11](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/11)・[#12](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/12)での詳細な再現と初期案、[#14](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/14)のserializer regression test、[#39](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/39)・[#40](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/40)のGrok challenge／focus stage改善、[#51](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/51)の全幅transcript／scroll連動provider focusに貢献しました。
-- [CE Lin（`@ChingEnLin`）](https://github.com/ChingEnLin) は [#41](https://github.com/TED-H-com/multi-ai-chat-desktop/issues/41) のprovider status報告と、[#42](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/42) のChatGPT・Gemini・Grok adapter修正に貢献しました。
-- 再現可能な報告とsanitized debug logを共有したWindows／macOSユーザーの協力により、初回起動package、provider自動操作、session continuity、release verificationが改善されました。
-
-凍結済みmaintenance scope内のIssueとPRを歓迎します。再現可能な非security bugとmaintenanceに関する質問は [GitHub Issues](https://github.com/TED-H-com/multi-ai-chat-desktop/issues)をご利用ください。
+本リポジトリは [TED-H-com/multi-ai-chat-desktop](https://github.com/TED-H-com/multi-ai-chat-desktop)（MIT ライセンス）をベースに大幅な機能拡張と体験改善を行っています。原作者の **Ted Huang / TED-H** 氏およびアップストリームの貢献者の皆様に感謝します。

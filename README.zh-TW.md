@@ -2,180 +2,140 @@
 
 [简体中文](./README.md) · **繁體中文** · [English](./README.en.md) · [日本語](./README.ja.md) · [Deutsch](./README.de.md)
 
-只問一次，讓多個已登入的 AI 網頁工作階段互相回答、審查與質疑，再一起收斂結果。**可在設定中從 ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包、千問 自由啟用 1～9 家。** Multi-AI Chat Desktop 是以 Tauri 2 打造的多 AI 工作流程工具。
+一款**免 API Key** 的多 AI 協作桌面用戶端。直接沿用你在網頁端已登入的 AI 帳號，輸入一個問題，讓多家 AI **同時回答**，或依設定好的工作流**分工辯論、交叉審查、撰寫程式碼與彙整結論**。
 
-[**前往官方網站 →**](https://ted-h-com.github.io/multi-ai-chat-desktop/?lang=zh-TW) · [下載 v1.9.8](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8) · [所有版本](https://github.com/TED-H-com/multi-ai-chat-desktop/releases) · MIT · 不需 API Key · 無分析追蹤
+> 支援 **ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包、千問、文心一言、Mistral** 共 **11 家 AI**，可在設定中自由啟用 **1～11 家**。
 
-> 本 app 會自動操作你原本就在使用的 provider 網頁。第三方介面改版可能暫時使 adapter 失效，自動化使用也可能受各服務條款約束。請只使用你有權使用的帳號與內容；本 app 不會繞過登入、訂閱、年齡、用量或安全驗證。
+[下載最新版本 (Releases)](https://github.com/godheart1982-ops/multi-ai-chat-desktop/releases) · [上游專案](https://github.com/TED-H-com/multi-ai-chat-desktop) · [MIT 授權條款](./LICENSE)
 
-> 本分支新增 Kimi、DeepSeek、豆包、千問網頁端、自由啟用 1～9 家、可配置多方諮詢（2～4 位並行初答與可選審查）、簡體中文，以及相容性修正。詳見[本分支近期更新](./README.md#近期更新)。下方的 v1.9.8 安裝檔來自上游。
+---
 
-## 先安裝
+## 核心特色
 
-請從 [**v1.9.8 下載頁**](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8) 取得目前的穩定版。
+- **免 API Key，直接使用網頁帳號**：直接使用各家 AI 官網登入狀態（免費版或付費會員皆可），無須額外購買 API 額度。
+- **自由組合 1～11 家 AI**：涵蓋海外與主流中文模型（ChatGPT / Claude / Gemini / Grok / Meta AI / Kimi / DeepSeek / 豆包 / 千問 / 文心一言 / Mistral），想開幾家就開幾家，隨時切換並保留本機登入狀態。
+- **6 種內建協作模式，席位可自由擴充**：從一鍵並行提問，到多方諮詢、四方辯論、研發程式設計閉環、多輪圓桌辯論、12 輪腦力激盪，皆可在「設定 → 工作流角色」中自訂席位與指派 AI。
+- **長上下文不截斷（原生文件附件支援）**：多輪討論或最終總結篇幅較長時，自動順應 ChatGPT / Kimi / Gemini 等網頁端的 `.txt` / 文件附件機制直接傳送，保留完整上下文。
+- **圖表與圖片直出匯出**：AI 輸出的 **Mermaid 流程圖／心智圖**、**SVG 圖表** 與 **內嵌圖片** 直接於對話區渲染呈現，支援歷史對話還原與 Markdown 一鍵匯出。
+- **多輪容錯與穩定執行**：全模式支援單席異常自動略過與熔斷保護（偶發逾時將於下一輪自動重試），並針對 Gemini 常見制式拒答自動重試，不因個別平台波動中斷整場協作。
+- **中文使用體驗最佳化**：原生中文介面、獨立回覆語言控制、新建對話維持目前模式、AI 連線卡片即時顯示目前角色身分（如先答 A / 審查 / 總結 / 席位 1）。
 
-| 平台 | 下載檔 | 第一次啟動須知 |
+---
+
+## 快速上手（Windows）
+
+### 1. 下載與啟動
+前往本儲存庫的 [Releases 頁面](https://github.com/godheart1982-ops/multi-ai-chat-desktop/releases) 下載最新的 **Windows x64 可攜版（`*-windows-x64-portable.zip`）**：
+1. 解壓縮至任意資料夾，雙擊執行 `multi-ai-chat-desktop.exe` 即可，無須安裝。
+2. 若 Windows 跳出 SmartScreen 未知發行者提示，請點選「其他資訊 → 仍要執行」（可攜版未進行商業程式碼簽章）。
+3. 系統須已安裝 Microsoft Edge WebView2（Windows 10/11 通常已內建）。
+
+> **升級提示**：各家 AI 的登入資料與設定皆儲存在本機使用者資料目錄中。日後下載新版可攜包直接解壓縮覆蓋舊目錄即可，**所有登入狀態與設定皆會自動保留**。
+
+### 2. 登入你想使用的 AI
+1. 開啟右上角 **設定 → 啟用的 AI**，勾選你常用的 AI（1～11 家，預設啟用 ChatGPT、Claude、Gemini、Grok）。
+2. 在左側「AI 連線」區域點擊對應卡片，於內建網頁視窗中登入你的帳號。
+3. 卡片狀態轉為綠色 **「就緒」** 後即可開始使用。
+
+### 3. 選擇模式並提問
+- 日常快速比對答案 → 選 **自由模式**
+- 查資料、交叉查核防幻覺 → 選 **多方諮詢**
+- 重大決策、方案權衡 → 選 **圓桌辯論**（建議 3 輪 + 最終總結）或 **四方辯論**
+- 寫程式、做架構與測試 → 選 **程式設計模式**
+- 找靈感、從 0 到 1 企劃創意 → 選 **腦力激盪**
+
+---
+
+## 工作流模式詳解
+
+| 模式 | 席位與輪數 | 適用情境 |
 |---|---|---|
-| **Windows 10/11 x64** | `x64-setup.exe` 或 portable `.zip` | 產物尚未簽章，SmartScreen 可能警告。系統通常已有 WebView2；缺少時安裝程式可下載。 |
-| **macOS Apple Silicon** | `aarch64.dmg` | 已做 ad-hoc 簽章，但未經 Apple notarize。目前沒有 Intel 版；第一次啟動請依下方步驟操作。 |
-| **Linux x86_64** | `.AppImage` | 先執行 `chmod +x Multi-AI*.AppImage`。建議 Ubuntu 22.04／Debian 12 或更新版本。 |
+| **自由模式** | 選中的 AI 並行回答（1～11 家） | 快速比對各家答案、日常提問 |
+| **多方諮詢** | 2～4 位並行初答 → 可選審查 → 最終總結 | 事實調研、多來源交叉核對 |
+| **四方辯論** | 4～6 席（正／反方各 1～2 辯 → 裁判 → 總結） | 檢驗觀點、權衡正反利弊 |
+| **程式設計模式** | 4～6 席，8～10 步完整研發閉環 | 架構規劃、撰寫程式碼、審查與測試 |
+| **圓桌辯論** | 2～6 席 × 2～5 輪（可選最終總結席） | 複雜議題的多輪深度討論與收斂 |
+| **腦力激盪** | 獨立 2～6 席 × 12 輪（分 5 個階段 + 可選最終總結席） | 從 0 到 1 創意發散、篩選與驗證 |
 
-第一次使用時，請逐一打開 provider pane，直接在 provider 的真實頁面登入。憑證與 cookie 只留在該 provider 的獨立本機 WebView profile；Multi-AI Chat Desktop 不會向你索取密碼。
+### 1. 多方諮詢（Consult，3～6 席）
+在 **設定 → 工作流角色 → 多方諮詢** 中可調整並行初答人數（2～4 位）及是否開啟審查：
+1. **並行初答（先答 A / B / C / D）**：2～4 家 AI 同時獨立回答你的問題，互不干擾。
+2. **審查** *(選用)*：查核各家初答的準確性，比較核心差異，指出遺漏或錯誤並補充觀點。
+3. **總結**：綜合全部初答與審查意見，去蕪存菁並給出最終完整答案。
 
-使用實驗性的 Meta AI 時，請在 **Meta 窗格內** 完成訪客、Email／手機或 Facebook／Instagram 登入。在別的瀏覽器登入無法回到 app 的隔離 profile。
+### 2. 四方辯論（Debate，4～6 席）
+在 **設定 → 工作流角色 → 四方辯論** 中可勾選開啟「正方二辯」「反方二辯」：
+1. **正方（一辯）**：從支持、贊同的角度提出最強論點。
+2. **反方（一辯）**：針對正方論點反駁，指出邏輯漏洞與盲點。
+3. **正方二辯** *(選用)*：回應反方一辯的質疑，補充新證據與視角。
+4. **反方二辯** *(選用)*：針對正方核心論點與最新回應深化反駁，補充風險與反例。
+5. **裁判**：不選邊站，點評各方邏輯強弱、隱含假設、真分歧 vs 假分歧，釐清焦點。
+6. **總結**：綜合各方論點與裁判評析，權衡優缺點並給出最終結論。
 
-### macOS 第一次啟動
+### 3. 程式設計模式（Coding，4～6 席，8～10 步）
+在 **設定 → 工作流角色 → 程式設計模式** 中可勾選開啟「第二審查（安全／效能）」「第二測試（邊界／例外）」：
+1. **架構規劃（Planner）**：輸出完整實作規格（需求邊界、技術選型、檔案結構、介面與虛擬碼）。
+2. **規格審查（Reviewer）**：嚴格挑錯，排查規格中的邏輯漏洞、遺漏邊界與架構風險。
+3. **初版編碼（Coder v1）**：結合規格與審查意見撰寫第一版完整實作程式碼。
+4. **程式碼審查（Reviewer）**：全面 Code Review，依 Critical / Major / Minor 列出問題與修改建議。
+5. **安全與效能複審（Reviewer 2）** *(選用)*：獨立深挖安全漏洞、並行競態、效能瓶頸與耦合風險。
+6. **測試分析（Tester）**：設計正常／邊界／例外／並行測試案例並推演潛在 Bug，提供測試程式碼。
+7. **邊界與例外測試（Tester 2）** *(選用)*：專攻極端輸入、失敗復原、重入與回歸風險。
+8. **修訂編碼（Coder v2）**：綜合全部審查與測試報告修復問題，產出第二版程式碼。
+9. **需求驗收（Planner）**：對照原始需求與架構規格逐項驗收 v2 程式碼。
+10. **最終交付（Coder Final）**：處理驗收意見並做最終打磨，輸出可直接使用的最終版程式碼與說明。
 
-1. 移除任何舊的 `v1.0.0`，打開目前的 DMG，把 app 拖到「**應用程式**」。
-2. 先嘗試開啟一次。
-3. 約一小時內打開「**系統設定 → 隱私權與安全性**」，捲到「安全性」，選擇「**仍要打開**」並確認。
+### 4. 圓桌辯論（Roundtable，2～6 席 × 2～5 輪 + 可選最終總結席）
+依「辯證螺旋」設計 5 個核心階段，在 **設定 → 工作流角色 → 圓桌辯論** 中可自由調整席位數、輪數及是否追加最終總結席：
+- **開場立論**：挑選最有信心的獨特角度深入闡述立場、論據與邊界條件（建議 800–1500 字，複雜議題可適度展開）。
+- **交叉質疑**：反駁他人最有問題的 1–2 個論點、承認對方合理之處，並提出新角度。
+- **攻防深化**：正面回應上一輪質疑，坦承修正被說服的立場並深化核心論點。
+- **核心收斂**：結構化梳理共識、真分歧 vs 假分歧，說明堅持核心立場的理由。
+- **真理浮現（最終輪）**：交代立場變化、提煉議題的「真理」並列出仍未解決的關鍵問題。
+- **最終總結席** *(選用)*：由指定 AI（建議選未參與前幾輪辯論的場外 AI）彙整全場紀錄，輸出核心共識、分歧權衡、可執行落地計畫與風險提示。
 
-Ad-hoc 簽章可保護 bundle 完整性，也避免 `v1.0.0` 曾出現的錯誤「app 已損毀」訊息；只有 Apple Developer ID 簽章加 notarization 才能完全移除這個例外。受管理的 Mac 可能不允許使用者放行。
+不同輪數對應的階段映射（**日常建議 3 輪 + 最終總結，重磅複雜議題可用 5 輪**）：
+- **2 輪**：開場立論 → 真理浮現
+- **3 輪**：開場立論 → 交叉質疑 → 真理浮現
+- **4 輪**：開場立論 → 交叉質疑 → 攻防深化 → 真理浮現
+- **5 輪**：開場立論 → 交叉質疑 → 攻防深化 → 核心收斂 → 真理浮現
 
-Windows portable 版不顯示 app 內更新控制，請自行到 [GitHub Releases](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/latest) 更新。安裝版可以檢查新版本並打開下載頁，但 app 不會自行下載或安裝更新。
+### 5. 腦力激盪（Brainstorm，獨立 2～6 席 × 12 輪 + 可選最終總結席）
+在 **設定 → 工作流角色 → 腦力激盪** 中獨立配置 2～6 席 AI 與是否啟用最終總結席。每輪輪換首發 AI 並分配不同思維視角（實用落地 / 系統長期影響 / 跨界組合 / 逆向邊緣 / 生態槓桿 / 極簡快速驗證）：
+- **階段 1・界定與洞察（第 1～2 輪）**：第 1 輪用「我們如何能夠……」重塑問題與假設；第 2 輪拆解使用者、痛點與資訊缺口。
+- **階段 2・極致發散（第 3～6 輪）**：第 3 輪數量衝刺（暫緩評判）；第 4 輪去約束瘋狂設想；第 5 輪跨界類比借用機制；第 6 輪反轉假設與邊緣群體補盲。
+- **階段 3・組合具象（第 7～8 輪）**：第 7 輪「Yes, and」雜交升級為強混合方案；第 8 輪將潛力方向寫成具體體驗流程與低保真原型描述。
+- **階段 4・歸類篩選（第 9～10 輪）**：第 9 輪聚類採收並保留有價值的異類；第 10 輪選出平衡組合（最理性 / 最驚豔 / 最受青睞 / 高賠率長線）。
+- **階段 5・驗證決策（第 11～12 輪）**：第 11 輪輸出可測試概念簡報（核心假設、低成本原型、成功指標）；第 12 輪排序給出決策級方案（1 個主推 + 1 個大膽備選 + 前 3 步驗證實驗）。
+- **最終總結席** *(選用)*：由指定 AI 對第 12 輪所有席位的方案進行原汁原味的結構化整合，便於最終拍板。
 
-## v1.9.8 更新重點
+> 工作流結束後，可直接在底部輸入框繼續追問；點擊「新對話」開啟全新上下文，並會自動維持目前所選模式。
 
-- **保留 ChatGPT 的有效回答** 找不到對應的使用者訊息節點時，不再把已擷取的有效回答改成送出確認錯誤。舊回答與提示詞回音仍不會被接受。
-- **擷取 Claude 回答內文** Claude adapter v5 支援 CDS 回答版面，並保留舊版 selector。已登入實站的相容性仍待重測。
-- **保護下一輪回覆** 舊回合或重載前頁面的延遲確認與回呼，不再誤清除或中止下一輪回答。
-- **隱私與依賴維護** 遮罩診斷中的 API key 欄位、更新有漏洞的依賴，並讓更新檢查使用目前的 repository。
+---
 
-請更新桌面 app 才能取得引擎與橋接修補；只重新整理 adapter 不夠。Windows 與 Apple Silicon 的啟動／登入實測仍待完成。
+## 常見問題與隱私說明
 
-[v1.9.8 發布說明](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8)
+- **資料會傳送給第三方伺服器嗎？** 不會。本應用純本機執行，你的提問只直接傳送給對應 AI 官網，Cookie 與瀏覽器資料全部隔離儲存在本機。
+- **遇到人機驗證／登入失效怎麼辦？** 點擊左側對應的 AI 卡片開啟內建網頁窗格，手動完成驗證或重新登入即可繼續。
+- **本機紀錄與匯出**：自動保留最近 30 份本機對話，支援隨時回看或一鍵匯出為 Markdown（含 Mermaid / SVG 圖表與圖片）。
+- **帳號與地區限制**：各家 AI 官網本身的會員權益、用量額度與網路存取條件依然適用。
 
-## v1.9.6 更新重點
+---
 
-- **ChatGPT 的 Chat/Work 版面。** 部分 ChatGPT 帳號現在會看到較新的頁面版面，沒有 app 以往用來跟隨對話的標記。App 現在從你的訊息氣泡確認送出，只讀取最終回答，並等到回答的動作列出現才結束。你自己訊息上的控制項，一律不算完成的回答。
-- **未登入的 Grok 顯示 Sign in。** 匿名的 grok.com 把 Sign in／Sign up 顯示成連結，而且送出按鈕還在，所以窗格以前會顯示 Ready。現在不論在首頁，或是送出之後的 Grok 註冊付費牆，都顯示 Sign in。
-- **ChatGPT 較新的輸入框。** ChatGPT 的 ProseMirror 輸入框會被認得，用於輸入與 Ready。
-- **頁面被換掉時步驟會失敗。** 正在等某家 provider 的步驟，若該頁在這一步中途被換掉，現在會失敗，而不是靜默等到逾時。偵測依據是新的 bootId。提示不會再送到換上的頁面，因為若原本那次送出已經落地，再送一次可能會送出兩遍。
-- **輸入框填入會被量測。** 附帶的 `STATUS_REPORT` 欄位 `fill`、`fillChars`、`fillMs` 只帶字數。提示文字不會進入 payload，也不會進入事件日誌。
-- **ChatGPT 回覆會回到 app。** 當 ChatGPT 用折疊的 turn 取代你的訊息時，擷取所釘住的錨點會離開頁面。擷取現在會保留已採用的錨點、忽略已脫離的錨點，並在觀察到生成之後讀取沒有錨點的回覆。畫面上已經完成的回覆，不再等到步驟逾時。
-- **Meta 送出與接收已確認。** 一次 Windows 上的 v1.9.3 執行，透過 Meta AI 完成了兩次道理辯證發言。停止、新對話重置與 profile 持久化仍未驗證。
-- **Meta 登入會被認得。** 可見、可編輯的輸入框會標成已登入，即使頁面上還留著登入按鈕或 inert 欄位。
-- **Meta 登入留在窗格內。** Facebook／Instagram 登入在 app 內完成。在別的瀏覽器登入無法回到隔離的 Meta profile。
-- **Grok Heavy 恢復生成的計時器。** 若 Grok 恢復 stop 控制並繼續生成、但中間答案文字沒變，會取消過期的靜默計時器，再等生成真正結束。
-- **可選的 Meta AI 備用。** 五家可選、同時只啟用四家。原本四家仍是預設；Settings 可替換其中一家。Profile 會保留，角色與 targets 會修到目前陣容。
-- **Portrait 與診斷。** Meta AI 有獨立 portrait。Event log 與 debug bundle 會標成 Meta AI，不儲存 prompt 或回覆。
+## 開發者原始碼執行
 
-完整內容請見[發布說明](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.6)。
-
-## 桌面版還是瀏覽器外掛？
-
-| | **Desktop（本 repo）** | [**瀏覽器外掛**](https://ted-h-com.github.io/multi-ai-chat/?lang=zh-TW) |
-|---|---|---|
-| 最適合 | 完整引導 workflow、聚焦真實 provider、local session、snapshot／replay 與本機文字檔 | 在 Chrome 與既有 provider 分頁中輕量使用 |
-| 執行方式 | Tauri app，每家 provider 各有一份獨立本機 profile | Chrome Side Panel 加一般瀏覽器分頁 |
-| 安裝 | Windows、Apple Silicon macOS 或 Linux release | [Chrome 線上應用程式商店](https://chromewebstore.google.com/detail/multi-ai-chat/nomhpmmhkmolkmpkjfeainjoifkipdah)，審核通過的更新會自動安裝 |
-| 共同核心 | 不需 API Key、使用真實登入頁面、多 provider 協作 | 不需 API Key、使用真實登入頁面、多 provider 協作 |
-
-想要獨立工作區與完整本機 workflow 工具時選桌面版；希望所有操作都留在 Chrome 裡時選外掛版。
-
-## 桌面版包含什麼
-
-- **一個問題，協調多份回答。** 可讓勾選的 provider 平行作答，也能用結構化 workflow 在指定角色間接力。
-- **可靠的背景自動化。** Provider pane 沒有 focus 時仍能運作；連續送出被拒會重試一次，永久失敗則明確顯示。
-- **以對話為主的工作區。** Transcript 可放大到整個視窗，provider chip 讓真實頁面與目前閱讀位置都容易辨識。
-- **六個預設、五種穩定模式。** 自由分送、四方辯證、多方諮詢、Coding、道理辯證，以及建立在凍結 runtime 上的額外腦力激盪預設。
-- **可自訂角色。** 四角色預設會讓 ChatGPT、Claude、Gemini、Grok 各擔任一次；依序執行的角色可重複使用同一家，同時執行的角色必須分開。
-- **可自選啟用的 AI。** 從六家任選四家，切換會保留本機登入資料，並更新受影響的角色與目標。
-- **本機 session 延續。** 可開始乾淨對話，或打開最多 30 份只存在本機的 transcript。恢復後的追問只會取得同一 session 的有限上下文。
-- **可讀且忠實的輸出。** 安全的 semantic Markdown 支援標題、巢狀清單、連結、引用、fenced code 與可橫向捲動表格，並保留數學式原始內容；ChatGPT 只產生圖片時也能正常完成。
-- **可重現工作。** 可選的 snapshot 與固定隱私分級、replay、checkpoint、Markdown 匯出、provider 診斷，以及 2,000 筆去重的記憶體 log 都會保留。
-- **介面與回覆語言分離。** 介面支援簡體中文、繁體中文、English、日本語、Deutsch。自動回覆語言會優先採用明確指示，其次是本題與對話語言，最後才用 UI 語言備援。
-- **AI-Sister 四角色紀念版。** 可選 Theme 只裝飾 app 自己的介面，絕不重新 styling 第三方 provider 頁面。
-- **Agent-ready 原始碼啟動。** 明確呼叫的 Codex 與 Claude Code repo Skills 可以檢查環境並開啟本機 source app，不需先 build 安裝檔。
-
-## Workflows
-
-| 預設 | 流程 | 適合用途 |
-|---|---|---|
-| **自由分送** | 勾選的 AI 平行回答 | 快速比較與畫圖 prompt |
-| **四方辯證** | 正方 → 反方 → 判官 → 綜合 | 檢驗決策或論點 |
-| **多方諮詢** | 兩份獨立回答 → 審查 → 最終答案 | 研究與第二意見 |
-| **Coding** | 規格 → Reviews → v1 → Tests → v2 → 驗收 → 最終版 | 結構化軟體規劃與 review |
-| **道理辯證** | 5 輪 × 4 席 = 20 次發言 | 對困難問題進行緩慢、對抗式收斂 |
-| **腦力激盪** | 12 輪 × 4 個輪換席位 = 48 次發言，分五個階段 | 帶完整前文的發想、平衡提案組合與具體實驗 |
-
-結構化 workflow 會先檢查所有必要角色。如果 provider 不可用，app 會指出是哪一家，讓你開啟／登入、重新指派角色或改選其他模式，不會偷偷替換 provider。一般結構化 workflow 遇到持續錯誤會停止；腦力激盪則暫停，等待你明確選擇重試、略過或取消。
-
-腦力激盪刻意設計成最重的預設：請讓四個已啟用的 AI 網頁工作階段 都保持登入，並預留約 **45 到 90 分鐘**。48 次發言的恢復路徑已有自動測試；v1.9.6 沒有新增真實帳號的 ChatGPT↔Grok 慢速接力檢查。
-
-Workflow 完成後，可從底部 composer 繼續同一個 app conversation；要乾淨的 session context 時請選「**新增對話**」。
-
-## 隱私與安全
-
-- 不需 API Key，沒有 Multi-AI Chat 帳號、telemetry、analytics 或對話 backend。
-- Prompt 直接送到你選取的 provider 頁面；provider 仍會依各自政策接收與處理內容。
-- 各 provider 的 cookie 與 browser profile 保存在本機 app data，絕不複製進 snapshot 或診斷資料。
-- 遠端 provider webview 一律視為不受信任，取得的 **Tauri 權限為零**；只有 bundled 本機 control pane 能呼叫 app command。
-- 可選 adapter update 只是 JSON data，會經過 schema 驗證，也無法擴大 app 內建的 provider／login／SSO URL 範圍。
-- Snapshot 必須選擇啟用且只存本機，保留既有的 `metadata-only`、`hashes`、`prompt-text`、`full-local` 四種隱私層級；沒有自動上傳完整對話或分享 channel。
-- Debug bundle、Markdown 匯出與 share／publish 都只會在使用者明確操作後執行。Adapter 診斷會排除頁面文字、輸入值、cookie、storage、URL query 與 fragment。
-
-安全漏洞請依 [SECURITY.md](./SECURITY.md) 私下回報；不要在公開 Issue 放入 cookie、token、帳號資料、對話、provider HTML 或本機 profile。Provider 自動化 regression 可在檢查 app 內診斷 preview 後使用 **Adapter broken** issue form。
-
-## 已知限制與驗證狀態
-
-- Provider 網站可能隨時改版。DOM 或登入流程變動時，自動輸入、送出或完成偵測可能暫時失效，直到 adapter 更新為止。
-- Provider 帳號、訂閱、用量、區域限制、條款與安全驗證仍然適用；app 不會自動解題或繞過。Claude 必須登入帳號；Gemini 遇到 Google `/sorry` block 時可能需要系統瀏覽器指引；Grok challenge 必須在其 pane 內人工完成。
-- **Windows x64** 有已驗證的 packaged launch 證據，但未簽章產物可能觸發 SmartScreen。
-- **macOS Apple Silicon** 僅部分驗證。DMG 為 ad-hoc 簽章且未 notarize；較早的實機回報能開啟 app 並登入 ChatGPT、Claude、Gemini，但 Grok 卡在 Cloudflare。現行 Grok 恢復流程仍需 Apple Silicon live retest；沒有 Intel 產物。
-- **Linux x86_64** 目前只有 CI packaging 驗證，沒有 maintainer 的新實機啟動報告。
-- v1.9.6 的變更只有自動測試覆蓋，尚未實機重測。沒有可用的 Chat/Work 帳號，也沒有實機錄到已登入的 Grok 頁面，所以下一次實機檢查是 Chat/Work 帳號自動送出一則提示，以及已登入的 Grok 窗格維持 Ready。已安裝的 app 自 2026-09-30 起，會透過 adapter 更新（啟動時，以及每六小時）取得 Grok 與 ChatGPT 的 adapter 更新，但 ChatGPT Chat/Work 的 engine 變更需要 v1.9.6。provider 的 engine 若靜默或卡住、而頁面始終沒有被換掉，這一步仍會等到 10 分鐘不活動窗口和 60 分鐘絕對上限。Meta 維持 `inputStrategy: "default"`。Meta 的停止、新對話重置與 profile 持久化仍未驗證，Grok Heavy 也沒有執行。先前的 Windows packaged launch 證據、較早的 Apple Silicon ChatGPT／Claude／Gemini 登入回報（Grok 卡在 Cloudflare），以及 Linux 僅 CI packaging，仍是目前紀錄。v1.9.6 沒有新的 Windows、macOS 或 Linux 啟動檢查。
-- Meta AI 的訪客、Email／手機或 Facebook／Instagram 登入必須在 Meta 窗格內完成。在別的瀏覽器登入無法回到 app。
-- 快照、重播與檢查點維持既有相容性。
-
-證據詳見[相容性矩陣](./docs/COMPATIBILITY.md)。CI 與自動測試不會被包裝成「已用真實 provider 帳號或實機桌面驗證」。
-
-## 用 Codex 或 Claude Code 從原始碼啟動
-
-開啟或 clone 本 repo 不會自動執行任何程式。從原始碼啟動會執行你信任的 checkout、JavaScript dependency lifecycle scripts，以及 Rust build scripts／procedural macros，因此請先 review repo。
-
-Repo 內含兩個必須明確呼叫的本機 Skills：
-
-- Codex：[`.agents/skills/launch-multi-ai-chat/SKILL.md`](./.agents/skills/launch-multi-ai-chat/SKILL.md)：在本機 Codex app、CLI 或 IDE task 輸入 `$launch-multi-ai-chat`。
-- Claude Code：[`.claude/skills/launch-multi-ai-chat/SKILL.md`](./.claude/skills/launch-multi-ai-chat/SKILL.md)：在具有本機圖形 session 的 Claude Code 輸入 `/launch-multi-ai-chat`。
-
-Skills 只能安裝 locked 專案依賴、build generated code 並啟動 `tauri dev`；不會安裝／移除 host toolchain 或 global package、不改 `PATH` 或安全設定、不 build release installer、不讀 provider 憑證、不 upload receipt，也不自動 rollback host。Remote／cloud agent 無法在你的電腦顯示 GUI；本專案刻意不提供 Docker lane。
-
-共同前提為 **Node.js ^22.13.0 || >=24.0.0**、pnpm／Corepack、stable Rust，以及 [Tauri 2 各平台 prerequisites](https://v2.tauri.app/start/prerequisites/)。第一次 Rust build 可能需要數分鐘。版本化合約位於 [`agent-release.json`](./agent-release.json) 與 [`docs/AGENT-READY-SOURCE-RELEASE.md`](./docs/AGENT-READY-SOURCE-RELEASE.md)。
-
-## 開發
+需要 Node.js `>=22`、pnpm、穩定版 Rust 與 [Tauri 2 環境相依套件](https://v2.tauri.app/start/prerequisites/)：
 
 ```sh
-corepack enable # 只有尚未提供 pnpm 時才需要
+corepack enable
 pnpm install --frozen-lockfile
-pnpm verify
 pnpm tauri dev
 ```
 
-常用 lifecycle check：
+更多開發文件：[相容性矩陣](./docs/COMPATIBILITY.md) · [專案規格](./docs/SPEC.md) · [架構](./docs/ARCHITECTURE.md) · [安全說明](./SECURITY.md)
 
-```sh
-node scripts/agent/doctor.mjs --json
-node scripts/agent/launch.mjs --dry-run --json
-node scripts/agent/launch.mjs --wait --timeout-ms 600000 --json
-node scripts/agent/status.mjs --json --lines 80
-node scripts/agent/stop.mjs --json
-```
+---
 
-只有目前 run 通過 identity 驗證的 `[MAC_AGENT] READY control-pane` marker 才代表 source app ready。Runtime state 與 before／after audit receipt 只留在 gitignored `.agent-runtime/`，不會自動上傳。`pnpm tauri build` 會建立目前平台的 package。
+## 致謝
 
-變更 behavior 前請先閱讀[規格](./docs/SPEC.md)、[架構](./docs/ARCHITECTURE.md)、[發布指南](./docs/RELEASE.md)、[source-launch 合約](./docs/AGENT-READY-SOURCE-RELEASE.md)與[貢獻指南](./CONTRIBUTING.md)。Adapter 變更必須維持 schema 與 URL boundary。
-
-## 專案與致謝
-
-Multi-AI Chat Desktop 是由 **Ted Huang／TED-H**（[TED@TED-H.com](mailto:TED@TED-H.com)、[ted-h.com](https://ted-h.com)）建立、[AI-Sister.com](https://ai-sister.com) 贊助的 MIT 開源軟體。紀念版 artwork 以專案特定授權收錄，不另外適用 MIT 軟體授權；詳見 [artwork notice](./src/assets/themes/ai-sister/NOTICE.md)。
-
-貢獻者致謝：
-
-- [Rumi-3653](https://github.com/Rumi-3653) 在 [#78](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/78) 貢獻 ChatGPT v7 logged-out detector 修正。
-- [George Ku（`@ufgeorge`）](https://github.com/ufgeorge) 在 [#80](https://github.com/TED-H-com/multi-ai-chat-desktop/issues/80) 回報 provider 用量造成腦力激盪中斷，促成 v1.8.6 恢復流程。
-- [Dave Tseng（`@DaveTseng2019`）](https://github.com/DaveTseng2019) 貢獻 `v1.3.1` overlay 可靠性修正；在 [#10](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/10)、[#11](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/11)、[#12](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/12) 提供詳細重現與原始方案；在 [#14](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/14) 補上 serializer regression tests；透過 [#39](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/39)、[#40](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/40) 改善 Grok challenge 與 focus stage；並在 [#51](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/51) 貢獻全寬 transcript 與隨捲動更新的 provider focus。
-- [CE Lin（`@ChingEnLin`）](https://github.com/ChingEnLin) 在 [#41](https://github.com/TED-H-com/multi-ai-chat-desktop/issues/41) 提供 provider status 回報，並透過 [#42](https://github.com/TED-H-com/multi-ai-chat-desktop/pull/42) 貢獻 ChatGPT、Gemini 與 Grok adapter 修正。
-- 提供可重現回報與 sanitized debug log 的 Windows、macOS 使用者，直接改善了第一次啟動封裝、provider 自動化、session 延續與 release 驗證。
-
-歡迎在凍結的維護範圍內提出 Issue 或 PR。可重現的非安全 bug 與維護問題請使用 [GitHub Issues](https://github.com/TED-H-com/multi-ai-chat-desktop/issues)。
+本儲存庫基於 [TED-H-com/multi-ai-chat-desktop](https://github.com/TED-H-com/multi-ai-chat-desktop)（MIT 授權條款）進行深度擴充與中文體驗最佳化。感謝原作者 **Ted Huang / TED-H** 與所有上游貢獻者。
