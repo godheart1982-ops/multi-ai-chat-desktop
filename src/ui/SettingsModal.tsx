@@ -43,7 +43,6 @@ import {
   type ModeRoleAssignments,
   type RoundtableSeatCount,
 } from './modeRoleAssignment';
-import { compareVersions, fetchLatestRelease } from './updateCheck';
 import { host } from '../host';
 import {
   filterEventLogByProvider,
@@ -60,14 +59,6 @@ import { createSettingsPersistence } from './settingsPersistence';
 import { createTrailingDebounce, type TrailingDebounce } from './trailingDebounce';
 
 const PROVIDERS = ALL_AI_PROVIDERS;
-
-type UpdateCheckState =
-  | { status: 'idle' }
-  | { status: 'checking' }
-  | { status: 'up-to-date'; version: string }
-  | { status: 'available'; tagName: string; htmlUrl: string }
-  | { status: 'unavailable' }
-  | { status: 'error'; message: string };
 
 interface SettingsError {
   messageKey: 'settings.loadFailed' | 'settings.saveFailed';
@@ -132,13 +123,10 @@ export function SettingsModal({
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<SettingsError | undefined>();
-  const [updateCheck, setUpdateCheck] = useState<UpdateCheckState>({ status: 'idle' });
   const closeTimerRef = useRef<number | undefined>();
   const settingsPersistenceRef = useRef(createSettingsPersistence(host.settings));
   const fontSizeDebounceRef = useRef<TrailingDebounce<PendingFontSizeUpdate> | undefined>(undefined);
   const modalSessionRef = useRef(0);
-  const updateCheckSeqRef = useRef(0);
-  const updateCheckAbortRef = useRef<AbortController | undefined>();
   const draftUpdateSeqRef = useRef(0);
   const languageUpdateSeqRef = useRef(0);
   const fontSizeUpdateSeqRef = useRef(0);
@@ -172,7 +160,6 @@ export function SettingsModal({
     setSaved(false);
     setSaving(false);
     setError(undefined);
-    setUpdateCheck({ status: 'idle' });
     void settingsPersistenceRef.current
       .load()
       .then((loaded) => {
@@ -203,7 +190,6 @@ export function SettingsModal({
       });
     return () => {
       disposed = true;
-      updateCheckAbortRef.current?.abort();
     };
   }, [open]);
 
@@ -337,7 +323,6 @@ export function SettingsModal({
     try {
       await fontSizeDebounceRef.current?.flush();
       if (modalSession === modalSessionRef.current && !saveInFlightRef.current) {
-        updateCheckAbortRef.current?.abort();
         onClose();
       }
     } catch {
@@ -372,39 +357,6 @@ export function SettingsModal({
     } finally {
       saveInFlightRef.current = false;
       if (modalSession === modalSessionRef.current) setSaving(false);
-    }
-  };
-
-  const checkForUpdates = async () => {
-    updateCheckAbortRef.current?.abort();
-    const controller = new AbortController();
-    updateCheckAbortRef.current = controller;
-    const modalSession = modalSessionRef.current;
-    const updateCheckSeq = ++updateCheckSeqRef.current;
-    const isCurrent = () =>
-      !controller.signal.aborted &&
-      modalSession === modalSessionRef.current &&
-      updateCheckSeq === updateCheckSeqRef.current;
-    setUpdateCheck({ status: 'checking' });
-    try {
-      const currentVersion = await host.app.version();
-      if (!isCurrent()) return;
-      const latest = await fetchLatestRelease(undefined, controller.signal);
-      if (!isCurrent()) return;
-      if (!latest) {
-        setUpdateCheck({ status: 'unavailable' });
-        return;
-      }
-      if (compareVersions(currentVersion, latest.tagName)) {
-        setUpdateCheck({ status: 'available', tagName: latest.tagName, htmlUrl: latest.htmlUrl });
-      } else {
-        setUpdateCheck({ status: 'up-to-date', version: currentVersion });
-      }
-    } catch (reason) {
-      if (!isCurrent()) return;
-      setUpdateCheck({ status: 'error', message: reason instanceof Error ? reason.message : String(reason) });
-    } finally {
-      if (updateCheckAbortRef.current === controller) updateCheckAbortRef.current = undefined;
     }
   };
 
@@ -831,37 +783,6 @@ export function SettingsModal({
                 </label>
               ) : null}
             </section>
-
-            {!draft.portable ? (
-              <section className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-4">
-                <span className="block text-xs text-zinc-600 dark:text-zinc-400">{t('settings.updates')}</span>
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    className="border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
-                    onClick={() => void checkForUpdates()}
-                    disabled={updateCheck.status === 'checking'}
-                  >
-                    {updateCheck.status === 'checking' ? t('settings.checking') : t('settings.checkForUpdates')}
-                  </button>
-                  {updateCheck.status === 'up-to-date' ? (
-                    <span className="text-xs text-zinc-600 dark:text-zinc-400">{t('settings.upToDate').replace('{version}', updateCheck.version)}</span>
-                  ) : null}
-                  {updateCheck.status === 'available' ? (
-                    <span className="text-xs text-sky-700 dark:text-sky-300">
-                      {t('settings.newVersionAvailable').replace('{version}', updateCheck.tagName)} {'->'}{' '}
-                      <DownloadPageLink key={updateCheck.htmlUrl} url={updateCheck.htmlUrl} />
-                    </span>
-                  ) : null}
-                  {updateCheck.status === 'unavailable' ? (
-                    <span className="text-xs text-amber-700 dark:text-amber-300">{t('settings.releasesUnavailable')}</span>
-                  ) : null}
-                  {updateCheck.status === 'error' ? (
-                    <span className="text-xs text-red-700 dark:text-red-300">{t('settings.updateCheckFailed')} {updateCheck.message}</span>
-                  ) : null}
-                </div>
-              </section>
-            ) : null}
 
             <details className="group border-t border-zinc-200 pt-4 dark:border-zinc-800">
               <summary className="cursor-pointer list-none rounded px-1 py-2 focus-visible:outline-offset-2">

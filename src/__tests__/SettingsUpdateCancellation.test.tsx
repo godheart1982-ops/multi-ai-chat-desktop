@@ -41,12 +41,9 @@ describe('fetchLatestRelease abort signal', () => {
   });
 });
 
-describe('SettingsModal update-check abort wiring', () => {
-  it('aborts on close/unmount cleanup and passes signal into fetchLatestRelease', () => {
+describe('SettingsModal update-check removal', () => {
+  it('omits in-app update check controls from SettingsModal', () => {
     const source = readFileSync(new URL('../ui/SettingsModal.tsx', import.meta.url), 'utf8');
-    expect(source).toContain('updateCheckAbortRef');
-    expect(source).toContain('updateCheckAbortRef.current?.abort()');
-    expect(source).toContain('fetchLatestRelease(undefined, controller.signal)');
-    expect(source).toMatch(/return \(\) => \{[\s\S]*updateCheckAbortRef\.current\?\.abort\(\);/);
+    expect(source).not.toContain("t('settings.checkForUpdates')");
   });
 });

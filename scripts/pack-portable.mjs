@@ -29,7 +29,6 @@ ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包、千问
 
 二、便携版与升级说明
 ----------------------------------------
-- 请保留与 .exe 同级的 PORTABLE 标记文件（用于隐藏便携版不支持的应用内安装器更新按钮）。
 - 你的登录状态（Cookie）、设置与本地对话记录保存在本机 Windows 用户数据目录中。
 - 后续升级时，直接下载新版便携包解压覆盖旧文件夹即可，所有 AI 的登录状态与设置都会自动保留。
 - 本分支最新版下载：
@@ -367,7 +366,6 @@ function main() {
 
   const entries = [
     ...files,
-    { archivePath: withPrefix(prefix, 'PORTABLE'), data: Buffer.alloc(0), mtime: now },
     { archivePath: withPrefix(prefix, 'README-portable.txt'), data: Buffer.from(README_PORTABLE, 'utf8'), mtime: now },
   ];
 
