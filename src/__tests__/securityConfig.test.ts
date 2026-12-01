@@ -14,7 +14,7 @@ describe('Tauri control-pane security boundary', () => {
       csp: {
         'default-src': "'self'",
         'connect-src': 'ipc: http://ipc.localhost https://api.github.com',
-        'img-src': "'self' asset: http://asset.localhost blob: data:",
+        'img-src': "'self' asset: http://asset.localhost blob: data: https:",
         'style-src': "'self' 'unsafe-inline'",
       },
       devCsp: null,

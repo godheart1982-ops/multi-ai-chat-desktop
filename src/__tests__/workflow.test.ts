@@ -603,9 +603,9 @@ describe('workflow engine', () => {
       }),
     ).resolves.toEqual({ ok: true });
 
-    expect(sentPrompt).toContain('Prior multi-AI conversation context from this same app conversation:');
+    expect(sentPrompt).toContain('以下是本会话此前的对话记录，供延续话题参考：');
     expect(sentPrompt).toContain('Claude:\nStart with session continuity.');
-    expect(sentPrompt).toContain('Current user question:\nWhat should we improve next?');
+    expect(sentPrompt).toContain('当前用户提问：\nWhat should we improve next?');
     expect(getLastSnapshot()?.userQuestion.text).toBe('What should we improve next?');
   });
 

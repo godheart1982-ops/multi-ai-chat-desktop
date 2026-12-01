@@ -56,6 +56,7 @@ export function CapturedSvgDiagram({ diagram }: { diagram: CapturedDiagram }) {
           src={diagram.imageSrc}
           alt={diagram.summary || 'Generated image'}
           loading="lazy"
+          referrerPolicy="no-referrer"
         />
       </figure>
     );
