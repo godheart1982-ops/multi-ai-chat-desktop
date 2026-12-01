@@ -1504,7 +1504,6 @@ export default function App() {
         locale: localeRef.current,
         snapshotPersistence: snapshotSettings.snapshotPersistence,
         snapshotRedactionTier: snapshotSettings.snapshotRedactionTier,
-        responseLanguagePolicy: createResponseLanguagePolicy(snapshotSettings.responseLanguage, localeRef.current),
       });
       if (workflowExecutionGeneration !== workflowExecutionGenerationRef.current) return;
       const blockedPreflight = preflightFromResult(mode, result, presetId);
