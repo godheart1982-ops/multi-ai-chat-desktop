@@ -28,6 +28,10 @@ export function abortWorkflow(): void {
   for (const listener of [...abortListeners]) listener(reason);
 }
 
+export function isWorkflowAborted(): boolean {
+  return workflowAborted;
+}
+
 export function checkAborted(): void {
   if (workflowAborted) throw new Error('Workflow cancelled by user');
 }
@@ -38,5 +42,5 @@ export function onWorkflowAbort(listener: (reason: Error) => void): () => void {
 }
 
 export async function stopProvider(provider: AIProvider): Promise<void> {
-  await host.provider.stop(provider).catch(() => undefined);
+  await host.provider.stop?.(provider)?.catch(() => undefined);
 }

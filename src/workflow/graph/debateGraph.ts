@@ -19,15 +19,15 @@ export function buildDebateGraph(rolesConfig: DebateRoles = DEFAULT_DEBATE_ROLES
   const judgeDebateArgs: PromptArg[] = [
     { kind: 'input', name: 'question' },
     { kind: 'output', node: 'pro' },
-    { kind: 'literal', value: hasPro2 ? '正方一辯觀點' : '正方觀點' },
+    { kind: 'literal', value: hasPro2 ? '正方一辩观点' : '正方观点' },
     { kind: 'output', node: 'con' },
-    { kind: 'literal', value: hasCon2 ? '反方一辯觀點' : '反方觀點' },
+    { kind: 'literal', value: hasCon2 ? '反方一辩观点' : '反方观点' },
   ];
   if (hasPro2) {
-    judgeDebateArgs.push({ kind: 'output', node: 'pro2' }, { kind: 'literal', value: '正方二辯觀點' });
+    judgeDebateArgs.push({ kind: 'output', node: 'pro2' }, { kind: 'literal', value: '正方二辩观点' });
   }
   if (hasCon2) {
-    judgeDebateArgs.push({ kind: 'output', node: 'con2' }, { kind: 'literal', value: '反方二辯觀點' });
+    judgeDebateArgs.push({ kind: 'output', node: 'con2' }, { kind: 'literal', value: '反方二辩观点' });
   }
 
   const useMulti = hasPro2 || hasCon2;

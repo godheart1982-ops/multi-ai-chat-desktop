@@ -36,6 +36,7 @@ function makeBrainstormNode(
   role: BrainstormRole,
   speakerPosition: number,
   speakersPerRound: number,
+  hasSummarySeat: boolean,
 ): StepNode {
   return {
     kind: 'step',
@@ -60,6 +61,7 @@ function makeBrainstormNode(
         { kind: 'literal', value: speakerPosition },
         { kind: 'history', name: 'brainstorm' },
         { kind: 'literal', value: speakersPerRound },
+        { kind: 'literal', value: hasSummarySeat ? 1 : 0 },
       ],
     },
     output: `${nodeId(round, role)}Response`,
@@ -76,10 +78,14 @@ function makeBrainstormNode(
 
 export function buildBrainstormGraph(rolesConfig: BrainstormRoles = DEFAULT_BRAINSTORM_ROLES): WorkflowGraph {
   const speakers = activeSpeakersForRoles(rolesConfig);
+  const includeSummary = Boolean(rolesConfig?.summary);
   const roles: Record<string, GraphRole> = {};
   for (const speaker of speakers) {
     const provider = rolesConfig[speaker] ?? DEFAULT_BRAINSTORM_ROLES.first;
     roles[speaker] = { defaultProvider: provider, uiLabel: UI_LABELS[speaker] };
+  }
+  if (includeSummary && rolesConfig.summary) {
+    roles.summary = { defaultProvider: rolesConfig.summary, uiLabel: 'Summary' };
   }
 
   const order: { round: number; role: BrainstormRole; speakerPosition: number }[] = [];
@@ -92,11 +98,31 @@ export function buildBrainstormGraph(rolesConfig: BrainstormRoles = DEFAULT_BRAI
   const nodes: Record<string, StepNode> = Object.fromEntries(
     order.map(({ round, role, speakerPosition }) => [
       nodeId(round, role),
-      makeBrainstormNode(round, role, speakerPosition, speakers.length),
+      makeBrainstormNode(round, role, speakerPosition, speakers.length, includeSummary),
     ]),
   );
 
   const ids = order.map(({ round, role }) => nodeId(round, role));
+  if (includeSummary) {
+    const summaryId = 'brainstorm_summary';
+    ids.push(summaryId);
+    nodes[summaryId] = {
+      kind: 'step',
+      provider: { type: 'role', role: 'summary' },
+      role: 'summary',
+      label: { builder: 'label.roundtable.summary' },
+      status: { builder: 'status.roundtable.summary' },
+      prompt: {
+        builder: 'brainstorm.summary',
+        args: [
+          { kind: 'input', name: 'question' },
+          { kind: 'history', name: 'brainstorm' },
+        ],
+      },
+      output: 'brainstormSummaryResponse',
+      policy: 'serialRunStep',
+    };
+  }
   const edges: GraphEdge[] = ids.slice(0, -1).map((from, index) => ({ from, to: ids[index + 1] }));
 
   return {
@@ -109,7 +135,7 @@ export function buildBrainstormGraph(rolesConfig: BrainstormRoles = DEFAULT_BRAI
     preflight: {
       kind: 'serial',
       // Custom assignments may share a provider; the built-in default uses all four.
-      requiredRoles: [...speakers],
+      requiredRoles: includeSummary ? [...speakers, 'summary'] : [...speakers],
     },
     nodes,
     edges,

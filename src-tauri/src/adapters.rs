@@ -193,6 +193,8 @@ const BUNDLED_ADAPTERS: &[(&str, &str)] = &[
     ("deepseek", include_str!("../../adapters/deepseek.json")),
     ("doubao", include_str!("../../adapters/doubao.json")),
     ("qwen", include_str!("../../adapters/qwen.json")),
+    ("wenxin", include_str!("../../adapters/wenxin.json")),
+    ("mistral", include_str!("../../adapters/mistral.json")),
 ];
 
 pub(crate) fn bundled_provider_ids() -> impl Iterator<Item = &'static str> {
@@ -751,7 +753,7 @@ mod tests {
         assert!(!hosts.contains(&"auth.openai.com".to_string()));
         assert!(!hosts.contains(&"auth0.openai.com".to_string()));
 
-        for provider in ["chatgpt", "claude", "gemini", "grok", "meta", "kimi", "deepseek", "doubao", "qwen"] {
+        for provider in ["chatgpt", "claude", "gemini", "grok", "meta", "kimi", "deepseek", "doubao", "qwen", "wenxin", "mistral"] {
             assert!(!app_hosts_for_provider(provider).unwrap().is_empty());
         }
     }

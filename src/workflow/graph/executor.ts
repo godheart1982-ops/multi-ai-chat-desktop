@@ -2,7 +2,7 @@ import { AI_PROVIDERS, CHAT_MODES } from '../../../shared/constants';
 import type { AIProvider, ChatMode } from '../../../shared/types';
 import type { Locale } from '../../i18n/resolve';
 import { formatI18n, t } from '../../i18n/t';
-import { abortWorkflow, checkAborted, getInFlightProviders } from '../cancel';
+import { abortWorkflow, checkAborted, getInFlightProviders, isWorkflowAborted } from '../cancel';
 import { awaitCheckpoint } from '../checkpoint';
 import { sendRoleAssignment, sendWorkflowStatus } from '../events';
 import { fillAndAwaitNativeSend } from '../nativeEdit';
@@ -55,6 +55,9 @@ interface ExecutionContext {
   loopValues: Map<string, unknown>;
   loopIterations: Map<string, number>;
   checkpoints: boolean;
+  skipFailedSteps: boolean;
+  consecutiveFailures: Map<AIProvider, number>;
+  trippedProviders: Set<AIProvider>;
   locale: Locale;
   responseLanguagePolicy?: ResponseLanguagePolicy;
   completed: Set<NodeId>;
@@ -169,6 +172,9 @@ function createExecutionContext(graph: WorkflowGraph, params: ExecuteGraphParams
     loopValues: new Map(),
     loopIterations: new Map(),
     checkpoints: params.checkpoints === true,
+    skipFailedSteps: params.skipFailedSteps === true,
+    consecutiveFailures: new Map(),
+    trippedProviders: new Set(),
     locale: params.locale ?? 'en',
     responseLanguagePolicy: params.responseLanguagePolicy,
     completed: new Set(),
@@ -223,6 +229,18 @@ function prepareNode(nodeId: NodeId, context: ExecutionContext): PreparedNode {
   return { nodeId, run: async () => ({ nodeId, output: { text: '' } }) };
 }
 
+function isHardProviderFailure(reason: string): boolean {
+  return /login is required|logged out|input element not found|send button not found|challenge|blocked/i.test(reason);
+}
+
+function recordProviderStepFailure(context: ExecutionContext, provider: AIProvider, reason: string): void {
+  const nextCount = (context.consecutiveFailures.get(provider) ?? 0) + 1;
+  context.consecutiveFailures.set(provider, nextCount);
+  if (nextCount >= 2 || isHardProviderFailure(reason)) {
+    context.trippedProviders.add(provider);
+  }
+}
+
 function prepareStepNode(
   nodeId: NodeId,
   node: StepNode,
@@ -264,6 +282,23 @@ function prepareStepNode(
   return {
     nodeId,
     run: async () => {
+      if (context.skipFailedSteps && context.trippedProviders.has(provider)) {
+        const now = snapshotTimestamp();
+        recordStep({
+          nodeId,
+          provider,
+          input: prompt,
+          output: SKIP_RESPONSE,
+          status: 'skipped',
+          startedAt: now,
+          completedAt: now,
+        });
+        return {
+          nodeId,
+          output: { text: SKIP_RESPONSE, provider, turn: -1 },
+          appendHistory: renderHistoryAppend(node, context, SKIP_RESPONSE, provider),
+        };
+      }
       const startedAt = snapshotTimestamp();
       let input = prompt;
       let checkpointAction: 'confirm' | 'native-edit' | undefined;
@@ -314,9 +349,21 @@ function prepareStepNode(
         const result =
           checkpointAction === 'native-edit'
             ? await fillAndAwaitNativeSend(provider, input, turn)
-            : await runStep(provider, input, turn, { recoverProviderErrors: context.graph.id === 'brainstorm' });
+            : await runStep(provider, input, turn, {
+                recoverProviderErrors: context.graph.id === 'brainstorm' && !context.skipFailedSteps,
+                autoSkipOnError: context.skipFailedSteps,
+              });
         const responseError = providerResponseError(provider, result.response);
         if (responseError) throw responseError;
+        const skippedReason =
+          'skippedReason' in result && typeof result.skippedReason === 'string'
+            ? result.skippedReason
+            : undefined;
+        if (skippedReason !== undefined) {
+          recordProviderStepFailure(context, provider, skippedReason);
+        } else if (result.response !== SKIP_RESPONSE) {
+          context.consecutiveFailures.delete(provider);
+        }
         recordStep({
           nodeId,
           provider,
@@ -333,15 +380,24 @@ function prepareStepNode(
         };
       } catch (error) {
         clearActiveTurn(provider, turn);
+        const errorText = snapshotErrorText(error);
         recordStep({
           nodeId,
           provider,
           input,
-          output: snapshotErrorText(error),
+          output: errorText,
           status: 'error',
           startedAt,
           completedAt: snapshotTimestamp(),
         });
+        if (context.skipFailedSteps && !isWorkflowAborted()) {
+          recordProviderStepFailure(context, provider, errorText);
+          return {
+            nodeId,
+            output: { text: SKIP_RESPONSE, provider, turn: -1 },
+            appendHistory: renderHistoryAppend(node, context, SKIP_RESPONSE, provider),
+          };
+        }
         throw error;
       }
     },
@@ -599,7 +655,7 @@ function renderHistoryAppend(
 function renderHistory(history: HistoryItem[]): string {
   return history
     .map((item) => {
-      const heading = item.round && item.name ? `第${item.round}輪・${item.name}` : item.name ?? '';
+      const heading = item.round && item.name ? `第${item.round}轮・${item.name}` : item.name ?? '';
       return heading ? `【${heading}】\n${item.text}` : item.text;
     })
     .join('\n\n---\n\n');

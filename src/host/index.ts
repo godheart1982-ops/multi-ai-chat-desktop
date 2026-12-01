@@ -144,6 +144,10 @@ export const host = {
     load: (): Promise<string | null> => invoke('session_checkpoint_load'),
     clear: (): Promise<void> => invoke('session_checkpoint_clear'),
   },
+  conversations: {
+    save: (json: string): Promise<void> => invoke('conversations_save', { json }),
+    load: (): Promise<string | null> => invoke('conversations_load'),
+  },
   share: {
     exportMarkdown: (suggestedName: string, content: string): Promise<string | null> =>
       invoke('export_markdown', { suggestedName, content }),

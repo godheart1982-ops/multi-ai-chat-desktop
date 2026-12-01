@@ -16,6 +16,7 @@ export const SEND_REJECTION_RETRY_DELAY_MS = 1_500;
 
 export interface RunStepOptions {
   recoverProviderErrors?: boolean;
+  autoSkipOnError?: boolean;
 }
 
 function waitForSendRetry(): Promise<void> {
@@ -38,7 +39,7 @@ export async function runStep(
   prompt: string,
   reservedTurn?: number,
   options: RunStepOptions = {},
-): Promise<{ response: string; turn: number }> {
+): Promise<{ response: string; turn: number; skippedReason?: string }> {
   let sendRejectionRetries = 0;
   for (;;) {
     checkAborted();
@@ -55,6 +56,12 @@ export async function runStep(
       throw responseError;
     } catch (error) {
       checkAborted();
+      if (options.autoSkipOnError) {
+        await stopProvider(provider);
+        resetProviderPullState(provider);
+        const skippedReason = error instanceof Error ? error.message : String(error);
+        return { response: SKIP_RESPONSE, turn: -1, skippedReason };
+      }
       if (error instanceof ProviderResponseError && options.recoverProviderErrors !== true) throw error;
       const failureKind = error instanceof ProviderResponseError ? 'provider-error' : 'timeout';
       const recoveryDetail = isProviderPageReloadedError(error) ? 'provider-page-reloaded' : undefined;

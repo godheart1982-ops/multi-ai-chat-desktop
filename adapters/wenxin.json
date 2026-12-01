@@ -1,0 +1,72 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "adapterVersion": 1,
+  "provider": "wenxin",
+  "displayName": "文心一言",
+  "urls": {
+    "app": "https://wenxin.baidu.com/",
+    "login": "https://wenxin.baidu.com/",
+    "match": [
+      "wenxin.baidu.com/*",
+      "chat.baidu.com/*",
+      "yiyan.baidu.com/*"
+    ],
+    "ssoMatch": [
+      "passport.baidu.com/*",
+      "wappass.baidu.com/*"
+    ]
+  },
+  "inputSelectors": [
+    "textarea#chat-textarea",
+    "textarea.ci-textarea",
+    "#chat-textarea",
+    "textarea"
+  ],
+  "sendButtonSelectors": [
+    "#ci-submit-button-ai",
+    "span.ci-submit-button > img#ci-submit-button-ai",
+    ".ci-submit-button-ai-active",
+    "button[type=\"submit\"]"
+  ],
+  "responseSelectors": [
+    ".conversation-flow-answer-container .cosd-markdown-content .marklang",
+    ".conversation-flow-answer-container .cosd-markdown-content",
+    ".ai-entry-block.ai-markdown .cosd-markdown-content",
+    ".cosd-markdown-content",
+    ".marklang"
+  ],
+  "loginDetectors": [
+    "textarea#chat-textarea",
+    "textarea.ci-textarea",
+    ".chat-aside-user-mask:not(.unlogin)",
+    "[data-testid=\"aside-new-dialog-box\"]"
+  ],
+  "loggedOutDetectors": [
+    ".chat-aside-user-mask.unlogin",
+    ".history-chat-login",
+    ".passMod_dialog-wrapper.passMod_show",
+    "[class*=\"_login-btn_\"]"
+  ],
+  "thinkingDetectors": [
+    "img.ci-submit-pause",
+    "span.ci-submit-button > img.ci-submit-pause",
+    ".cs-answer-container[data-status=\"GENERATING\"]",
+    "button[aria-label^=\"停止\"]",
+    "button[aria-label^=\"Stop\"]"
+  ],
+  "stopButtonSelectors": [
+    "img.ci-submit-pause",
+    "span.ci-submit-button > img.ci-submit-pause",
+    "button[aria-label^=\"停止\"]",
+    "button[aria-label^=\"Stop\"]"
+  ],
+  "inputStrategy": "default",
+  "sendStrategy": "click",
+  "timing": {
+    "doneDelayMs": 4000,
+    "chunkDebounceMs": 600,
+    "statusIntervalMs": 10000,
+    "backupPollMs": 1500
+  }
+}

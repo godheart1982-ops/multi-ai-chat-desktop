@@ -1,0 +1,68 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "adapterVersion": 1,
+  "provider": "mistral",
+  "displayName": "Mistral",
+  "urls": {
+    "app": "https://chat.mistral.ai/",
+    "login": "https://chat.mistral.ai/login",
+    "match": [
+      "chat.mistral.ai/*"
+    ],
+    "ssoMatch": [
+      "auth.mistral.ai/*",
+      "v2.auth.mistral.ai/*",
+      "console.mistral.ai/*",
+      "accounts.google.com/*",
+      "gsi.google.com/*",
+      "appleid.apple.com/*",
+      "login.microsoftonline.com/*"
+    ]
+  },
+  "inputSelectors": [
+    "[data-chat-input-bar=\"true\"] .ProseMirror[contenteditable=\"true\"]",
+    "form .ProseMirror[contenteditable=\"true\"]",
+    ".ProseMirror[contenteditable=\"true\"]"
+  ],
+  "sendButtonSelectors": [
+    "form button[type=\"submit\"][aria-label=\"Send\"]",
+    "button[type=\"submit\"][aria-label=\"Send\"]",
+    "[data-chat-input-bar=\"true\"] button[type=\"submit\"]",
+    "form button[type=\"submit\"]"
+  ],
+  "responseSelectors": [
+    "[data-message-author-role=\"assistant\"] [data-message-part-type=\"answer\"] .markdown-container-style",
+    "[data-message-author-role=\"assistant\"] [data-message-part-type=\"answer\"][data-testid=\"text-message-part\"]",
+    "[data-message-author-role=\"assistant\"] .markdown-container-style",
+    "[data-message-author-role=\"assistant\"]"
+  ],
+  "loginDetectors": [
+    "[data-chat-input-bar=\"true\"] .ProseMirror[contenteditable=\"true\"]",
+    "button[aria-label=\"Open account menu\"]",
+    "[data-testid=\"sidebar-chat-list\"]",
+    ".ProseMirror[contenteditable=\"true\"]"
+  ],
+  "loggedOutDetectors": [
+    "a[href^=\"/login\"]",
+    "a[href^=\"/signup\"]"
+  ],
+  "thinkingDetectors": [
+    "button[aria-label=\"Stop generation\"]",
+    "button[aria-label^=\"Stop\"]",
+    "button[aria-label^=\"停止\"]"
+  ],
+  "stopButtonSelectors": [
+    "button[aria-label=\"Stop generation\"]",
+    "button[aria-label^=\"Stop\"]",
+    "button[aria-label^=\"停止\"]"
+  ],
+  "inputStrategy": "prosemirror-paste",
+  "sendStrategy": "click",
+  "timing": {
+    "doneDelayMs": 4000,
+    "chunkDebounceMs": 600,
+    "statusIntervalMs": 10000,
+    "backupPollMs": 1500
+  }
+}

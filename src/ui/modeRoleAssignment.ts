@@ -92,6 +92,10 @@ export function brainstormSeatCount(roles: BrainstormRoles): RoundtableSeatCount
   return 2;
 }
 
+export function brainstormHasSummary(roles: BrainstormRoles): boolean {
+  return roles.summary !== undefined;
+}
+
 export function debateHasPro2(roles: DebateRoles): boolean {
   return roles.pro2 !== undefined;
 }
@@ -144,8 +148,11 @@ export function modeRoleFieldsForAssignment(
     return fields;
   }
   if (mode === 'brainstorm') {
-    const count = brainstormSeatCount(assignments.brainstorm);
-    return ROUNDTABLE_SEAT_ROLE_KEYS.slice(0, count);
+    const brainstorm = assignments.brainstorm;
+    const count = brainstormSeatCount(brainstorm);
+    const fields: string[] = ROUNDTABLE_SEAT_ROLE_KEYS.slice(0, count);
+    if (brainstormHasSummary(brainstorm)) fields.push('summary');
+    return fields;
   }
   return MODE_ROLE_FIELDS[mode];
 }
@@ -261,7 +268,26 @@ export function setBrainstormSeatCount(
   if (count >= 4) next.fourth = pickNext(current.fourth);
   if (count >= 5) next.fifth = pickNext(current.fifth);
   if (count >= 6) next.sixth = pickNext(current.sixth);
+  if (current.summary && availableProviders.includes(current.summary)) {
+    next.summary = current.summary;
+  }
   return { ...assignments, brainstorm: next };
+}
+
+export function setBrainstormIncludeSummary(
+  assignments: ModeRoleAssignments,
+  include: boolean,
+  availableProviders: readonly AIProvider[],
+): ModeRoleAssignments {
+  const current = assignments.brainstorm;
+  if (include) {
+    if (current.summary && availableProviders.includes(current.summary)) return assignments;
+    const fallback = availableProviders.includes('chatgpt') ? 'chatgpt' : (availableProviders[0] ?? current.first);
+    return { ...assignments, brainstorm: { ...current, summary: fallback } };
+  }
+  const rest = { ...current };
+  delete rest.summary;
+  return { ...assignments, brainstorm: rest };
 }
 
 export function setRoundtableIncludeSummary(
@@ -434,6 +460,7 @@ export const MODE_ROLE_LABEL_KEYS: Record<keyof ModeRoleAssignments, Record<stri
     fourth: 'settings.modeRoles.roundtable.fourth',
     fifth: 'settings.modeRoles.roundtable.fifth',
     sixth: 'settings.modeRoles.roundtable.sixth',
+    summary: 'workflowRole.roundtable.summary',
   },
 };
 
@@ -533,6 +560,9 @@ export function normalizeModeRoleAssignments(
             if (isProvider(supplied.sixth)) next.sixth = supplied.sixth;
           }
         }
+      }
+      if (isProvider(supplied.summary)) {
+        next.summary = supplied.summary;
       }
       out[mode] = next;
       return;

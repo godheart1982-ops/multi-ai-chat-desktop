@@ -6,6 +6,8 @@ import kimiAdapterSeed from '../../adapters/kimi.json';
 import deepseekAdapterSeed from '../../adapters/deepseek.json';
 import doubaoAdapterSeed from '../../adapters/doubao.json';
 import qwenAdapterSeed from '../../adapters/qwen.json';
+import wenxinAdapterSeed from '../../adapters/wenxin.json';
+import mistralAdapterSeed from '../../adapters/mistral.json';
 import type { AIProvider, BridgeMessage } from '../../shared/types';
 
 const PRE_SEND_DELAY_MS = 800;
@@ -1769,6 +1771,118 @@ describe('injected engine input hardening', () => {
     expect(env.input.textContent).toBe('');
     expect(env.sendButton?.clickCount).toBe(0);
     expect(errorDone(env)?.payload).toBe('[Error: 千问 login is required]');
+  });
+
+  it('fills Wenxin textarea, clicks send, and captures the marklang reply', async () => {
+    vi.useFakeTimers();
+    const env = createEnv({ inputKind: 'textarea' });
+    env.detectorElements.set(wenxinAdapterSeed.inputSelectors[0], [env.input]);
+    env.detectorElements.set(wenxinAdapterSeed.sendButtonSelectors[0], [env.sendButton!]);
+    const handler = await installEngine(env);
+    dispatchAdapter(handler, {
+      ...wenxinAdapterSeed,
+      provider: 'wenxin',
+      inputStrategy: 'default',
+      sendStrategy: 'click',
+      timing: { ...wenxinAdapterSeed.timing, doneDelayMs: 200, chunkDebounceMs: 20, backupPollMs: 100 },
+    });
+    expect(env.emitted.at(-1)).toMatchObject({ action: 'STATUS_REPORT', provider: 'wenxin', payload: { login: 'logged_in' } });
+
+    const reply = new FakeElement(env.document, 'div');
+    reply.textContent = '文心一言回复内容';
+    let submittedText = '';
+    env.sendButton!.onClick = () => {
+      submittedText = (env.input as FakeTextAreaElement).value;
+      (env.input as FakeTextAreaElement).value = '';
+      env.detectorElements.set(wenxinAdapterSeed.responseSelectors[0], [reply]);
+    };
+
+    const prompt = '请用一句话介绍你自己';
+    send(handler, prompt, 'wenxin');
+    await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS + 1000);
+
+    expect(submittedText).toBe(prompt);
+    expect(env.sendButton?.clickCount).toBe(1);
+    expect(env.emitted.filter((message) => message.action === 'RESPONSE_DONE')).toEqual([
+      { v: 1, action: 'RESPONSE_DONE', provider: 'wenxin', payload: '文心一言回复内容' },
+    ]);
+  });
+
+  it('reports Wenxin logged out before touching its guest composer', async () => {
+    vi.useFakeTimers();
+    const env = createEnv({ inputKind: 'textarea' });
+    env.detectorElements.set(wenxinAdapterSeed.inputSelectors[0], [env.input]);
+    env.detectorElements.set(wenxinAdapterSeed.loggedOutDetectors[0] as string, [new FakeElement(env.document, 'div')]);
+    const handler = await installEngine(env);
+    dispatchAdapter(handler, { ...wenxinAdapterSeed, provider: 'wenxin', inputStrategy: 'default', sendStrategy: 'click' });
+
+    send(handler, 'synthetic wenxin guest test', 'wenxin');
+    await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS);
+
+    expect((env.input as FakeTextAreaElement).value).toBe('');
+    expect(env.sendButton?.clickCount).toBe(0);
+    expect(errorDone(env)?.payload).toBe('[Error: 文心一言 login is required]');
+  });
+
+  it('pastes into Mistral ProseMirror composer, clicks Send, and captures the answer part', async () => {
+    vi.useFakeTimers();
+    const env = createEnv({ inputKind: 'contenteditable' });
+    env.input.setAttribute('contenteditable', 'true');
+    let pasteCount = 0;
+    env.input.onDispatch = (event) => {
+      if (event.type !== 'paste') return;
+      pasteCount += 1;
+      const clipboardEvent = event as unknown as FakeClipboardEvent;
+      env.input.setVisibleText(clipboardEvent.clipboardData?.getData('text/plain') ?? '');
+    };
+    env.detectorElements.set(mistralAdapterSeed.inputSelectors[0], [env.input]);
+    env.detectorElements.set(mistralAdapterSeed.loginDetectors[0], [env.input]);
+    env.detectorElements.set(mistralAdapterSeed.sendButtonSelectors[0], [env.sendButton!]);
+    const handler = await installEngine(env);
+    dispatchAdapter(handler, {
+      ...mistralAdapterSeed,
+      provider: 'mistral',
+      inputStrategy: 'prosemirror-paste',
+      sendStrategy: 'click',
+      timing: { ...mistralAdapterSeed.timing, doneDelayMs: 200, chunkDebounceMs: 20, backupPollMs: 100 },
+    });
+    expect(env.emitted.at(-1)).toMatchObject({ action: 'STATUS_REPORT', provider: 'mistral', payload: { login: 'logged_in' } });
+
+    const reply = new FakeElement(env.document, 'div');
+    reply.textContent = 'Mistral answer text';
+    let submittedText = '';
+    env.sendButton!.onClick = () => {
+      submittedText = env.input.textContent;
+      env.input.setVisibleText('');
+      env.detectorElements.set(mistralAdapterSeed.responseSelectors[0], [reply]);
+    };
+
+    const prompt = '请用一句话介绍你自己';
+    send(handler, prompt, 'mistral');
+    await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS + 1000);
+
+    expect(pasteCount).toBe(1);
+    expect(submittedText).toBe(prompt);
+    expect(env.sendButton?.clickCount).toBe(1);
+    expect(env.emitted.filter((message) => message.action === 'RESPONSE_DONE')).toEqual([
+      { v: 1, action: 'RESPONSE_DONE', provider: 'mistral', payload: 'Mistral answer text' },
+    ]);
+  });
+
+  it('reports Mistral logged out before touching its guest composer', async () => {
+    vi.useFakeTimers();
+    const env = createEnv({ inputKind: 'contenteditable' });
+    env.detectorElements.set(mistralAdapterSeed.inputSelectors[0], [env.input]);
+    env.detectorElements.set(mistralAdapterSeed.loggedOutDetectors[0], [new FakeElement(env.document, 'a')]);
+    const handler = await installEngine(env);
+    dispatchAdapter(handler, { ...mistralAdapterSeed, provider: 'mistral', inputStrategy: 'prosemirror-paste', sendStrategy: 'click' });
+
+    send(handler, 'synthetic mistral guest test', 'mistral');
+    await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS);
+
+    expect(env.input.textContent).toBe('');
+    expect(env.sendButton?.clickCount).toBe(0);
+    expect(errorDone(env)?.payload).toBe('[Error: Mistral login is required]');
   });
 
   it('fills the usable ChatGPT composer when the same selector matches a hidden editor', async () => {

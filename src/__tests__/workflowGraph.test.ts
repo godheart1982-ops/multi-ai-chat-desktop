@@ -204,7 +204,7 @@ describe('workflow graph foundation', () => {
   it('assigns a distinct lens to every Brainstorm seat when one provider repeats', () => {
     const lenses = Array.from({ length: 4 }, (_, index) => {
       const prompt = PROMPTS.brainstorm.buildPrompt('question', 1, index + 1, 'claude', []);
-      return prompt.match(/Your assigned lens is: ([^\n]+)\./)?.[1];
+      return prompt.match(/你的专属思考视角是：([^\n]+)。/)?.[1];
     });
 
     expect(lenses.every(Boolean)).toBe(true);
@@ -459,7 +459,7 @@ describe('workflow graph foundation', () => {
     expect(sentPrompts[4].prompt).toContain('共省略');
     expect(sentPrompts[4].prompt.length).toBeLessThan(61000);
     // Summary receives all 4 initial + reviewer
-    expect(sentPrompts[5].prompt).toContain('以上 5 份內容');
+    expect(sentPrompts[5].prompt).toContain('以上 5 份内容');
     expect(truncateConsultSegment('short').length).toBe(5);
     expect(truncateConsultSegment('x'.repeat(CONSULT_SEGMENT_MAX_CHARS + 500))).toContain('共省略');
   });
@@ -485,7 +485,7 @@ describe('workflow graph foundation', () => {
 
     expect(sentPrompts).toHaveLength(4);
     expect(sentPrompts[3].provider).toBe('gemini');
-    expect(sentPrompts[3].prompt).toContain('以上 3 份內容');
+    expect(sentPrompts[3].prompt).toContain('以上 3 份内容');
   });
 
   it('builds and executes a configurable 4-seat 2-round roundtable graph with summary and filters failed turns', async () => {
@@ -579,8 +579,8 @@ describe('workflow graph foundation', () => {
     await executeGraph(graph, { text: 'AI 是否会取代初级程序员', roles });
 
     expect(sent.map((s) => s.provider)).toEqual(['chatgpt', 'claude', 'grok', 'deepseek', 'kimi', 'gemini']);
-    expect(sent[4].prompt).toContain('正方二辯觀點');
-    expect(sent[4].prompt).toContain('反方二辯觀點');
+    expect(sent[4].prompt).toContain('正方二辩观点');
+    expect(sent[4].prompt).toContain('反方二辩观点');
     expect(sent[5].prompt).toContain('debate-5');
   });
 
@@ -636,7 +636,77 @@ describe('workflow graph foundation', () => {
     };
     const graph = buildBrainstormGraph(roles);
     expect(validateGraph(graph)).toEqual([]);
-    expect(Object.keys(graph.nodes)).toHaveLength(72);
-    expect(graph.preflight.requiredRoles).toEqual(['first', 'second', 'third', 'fourth', 'fifth', 'sixth']);
+    expect(Object.keys(graph.nodes)).toHaveLength(73);
+    expect(graph.nodes.brainstorm_summary).toBeDefined();
+    expect(graph.preflight.requiredRoles).toEqual(['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'summary']);
+
+    const summaryPrompt = PROMPTS.brainstorm.summary('新产品创意', [
+      { name: 'ChatGPT', round: 1, text: '第一轮旧内容' },
+      { name: 'ChatGPT', round: 12, text: '第十二轮方案A' },
+      { name: 'Claude', round: 12, text: '第十二轮方案B' },
+    ]);
+    expect(summaryPrompt).not.toContain('第一轮旧内容');
+    expect(summaryPrompt).toContain('第十二轮方案A');
+    expect(summaryPrompt).toContain('第十二轮方案B');
+    expect(summaryPrompt).toContain('不得将具体构想过度概括为宽泛的原则');
+    expect(summaryPrompt).toContain('不设固定字数限制');
+    expect(summaryPrompt).toContain('不代表重要性排序');
+  });
+
+  it('auto-skips a failed provider step and finishes remaining turns when skipFailedSteps is enabled', async () => {
+    const roles = {
+      first: 'chatgpt' as const,
+      second: 'gemini' as const,
+      third: 'grok' as const,
+      summary: 'claude' as const,
+    };
+    const graph = buildRoundtableGraph(roles, 2);
+    const sent: Array<{ provider: AIProvider; prompt: string }> = [];
+    vi.mocked(host.provider.send).mockImplementation(async (provider, prompt) => {
+      sent.push({ provider, prompt });
+      const reply =
+        provider === 'gemini' && sent.length === 2
+          ? '[Error: gemini produced no response within 90s]'
+          : `ok-${sent.length}`;
+      queueMicrotask(() => publishBridgeMessage(done(provider, reply)));
+    });
+
+    await executeGraph(graph, { text: 'Test resilience', roles, skipFailedSteps: true });
+
+    // All 3 seats × 2 rounds + 1 summary = 7 steps complete despite gemini failing on step 2
+    expect(sent).toHaveLength(7);
+    expect(sent[6].provider).toBe('claude');
+    expect(sent[6].prompt).toContain('ok-1');
+    expect(sent[6].prompt).toContain('ok-6');
+    expect(sent[6].prompt).not.toContain('produced no response within 90s');
+    expect(sent[6].prompt).not.toContain('[Skipped]');
+  });
+
+  it('trips the per-workflow circuit breaker after 2 consecutive failures or a hard login error', async () => {
+    const roles = {
+      first: 'chatgpt' as const,
+      second: 'gemini' as const,
+      third: 'grok' as const,
+    };
+    const graph = buildRoundtableGraph(roles, 3);
+    const sentProviders: AIProvider[] = [];
+    vi.mocked(host.provider.send).mockImplementation(async (provider) => {
+      sentProviders.push(provider);
+      const reply =
+        provider === 'gemini'
+          ? '[Error: gemini produced no response within 90s]'
+          : provider === 'grok'
+            ? '[Error: Grok login is required]'
+            : `ok-${sentProviders.length}`;
+      queueMicrotask(() => publishBridgeMessage(done(provider, reply)));
+    });
+
+    await executeGraph(graph, { text: 'Test circuit breaker', roles, skipFailedSteps: true });
+
+    // chatgpt runs all 3 rounds; gemini fails twice (rounds 1 & 2) then is skipped on round 3;
+    // grok hits hard login error on round 1 and is immediately skipped on rounds 2 & 3.
+    expect(sentProviders.filter((p) => p === 'chatgpt')).toHaveLength(3);
+    expect(sentProviders.filter((p) => p === 'gemini')).toHaveLength(2);
+    expect(sentProviders.filter((p) => p === 'grok')).toHaveLength(1);
   });
 });

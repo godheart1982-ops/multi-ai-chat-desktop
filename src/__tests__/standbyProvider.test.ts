@@ -76,7 +76,7 @@ describe('active AI providers', () => {
       }
     };
     pick(0, []);
-    expect(combos.length).toBe(126);
+    expect(combos.length).toBe(330);
 
     for (const activeProviders of combos) {
       const settings = normalizeSettings({ activeProviders, openProviders: ALL_AI_PROVIDERS });
@@ -91,8 +91,8 @@ describe('active AI providers', () => {
   it('allows enabling anywhere from 1 to all 9 providers and recovers from empty, duplicated, or unknown lists', () => {
     expect(normalizeSettings({ activeProviders: ['kimi', 'meta'] }).activeProviders).toEqual(['kimi', 'meta']);
     expect(
-      normalizeSettings({ activeProviders: ['chatgpt', 'claude', 'gemini', 'grok', 'kimi', 'deepseek', 'doubao', 'qwen'] }).activeProviders,
-    ).toEqual(['chatgpt', 'claude', 'gemini', 'grok', 'kimi', 'deepseek', 'doubao', 'qwen']);
+      normalizeSettings({ activeProviders: ['chatgpt', 'claude', 'gemini', 'grok', 'kimi', 'deepseek', 'doubao', 'qwen', 'wenxin', 'mistral'] }).activeProviders,
+    ).toEqual(['chatgpt', 'claude', 'gemini', 'grok', 'kimi', 'deepseek', 'doubao', 'qwen', 'wenxin', 'mistral']);
     expect(normalizeSettings({ activeProviders: ALL_AI_PROVIDERS }).activeProviders).toEqual(ALL_AI_PROVIDERS);
 
     for (const activeProviders of [[], ['kimi', 'grok', 'kimi', 'meta'], ['kimi', 'meta', 'grok', 'unknown']]) {

@@ -1,5 +1,5 @@
 import { AI_PROVIDERS, CHAT_MODES } from '../../shared/constants';
-import { parseSvgDiagramMarker, type CapturedDiagram } from '../../shared/diagrams';
+import { isSafeCapturedImageSrc, parseDiagramMarker, type CapturedDiagram } from '../../shared/diagrams';
 import type { ChatMode } from '../../shared/types';
 import type { ExecutionSnapshot } from '../workflow/snapshot/types';
 
@@ -73,9 +73,14 @@ function contentWithDiagrams(message: ExportMessage): string {
   return message.content
     .split('\n')
     .map((line) => {
-      const id = parseSvgDiagramMarker(line);
+      const id = parseDiagramMarker(line);
       const diagram = id ? diagrams.get(id) : undefined;
       if (!diagram) return line;
+      if (diagram.imageSrc && isSafeCapturedImageSrc(diagram.imageSrc)) {
+        const label = (diagram.summary || 'Generated image').replace(/[\]\r\n]/g, ' ').trim();
+        return `![${label}](${diagram.imageSrc})`;
+      }
+      if (!diagram.svg) return line;
       const label = (diagram.summary || 'SVG diagram').replace(/[\]\r\n]/g, ' ').trim();
       return `![${label}](data:image/svg+xml;charset=utf-8,${encodeURIComponent(diagram.svg)})`;
     })

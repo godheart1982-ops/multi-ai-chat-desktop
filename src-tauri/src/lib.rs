@@ -1,5 +1,6 @@
 mod adapters;
 mod bridge;
+mod conversations;
 mod session_checkpoint;
 mod settings;
 mod snapshots;
@@ -52,7 +53,9 @@ pub fn run() {
             snapshots::snapshot_delete,
             session_checkpoint::session_checkpoint_save,
             session_checkpoint::session_checkpoint_load,
-            session_checkpoint::session_checkpoint_clear
+            session_checkpoint::session_checkpoint_clear,
+            conversations::conversations_save,
+            conversations::conversations_load
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

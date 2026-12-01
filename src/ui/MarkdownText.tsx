@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { parseSvgDiagramMarker, type CapturedDiagram } from '../../shared/diagrams';
+import { memo, useMemo, type ReactNode } from 'react';
+import { parseDiagramMarker, type CapturedDiagram } from '../../shared/diagrams';
 import { CapturedSvgDiagram, MermaidDiagram } from './Diagram';
 
 export interface MarkdownTextProps {
@@ -451,7 +451,7 @@ function renderBlocks(text: string, diagrams: ReadonlyMap<string, CapturedDiagra
       continue;
     }
 
-    const diagramId = parseSvgDiagramMarker(lines[cursor]);
+    const diagramId = parseDiagramMarker(lines[cursor]);
     const diagram = diagramId ? diagrams.get(diagramId) : undefined;
     if (diagram) {
       blocks.push(<CapturedSvgDiagram key={nextKey('diagram')} diagram={diagram} />);
@@ -589,7 +589,10 @@ function renderBlocks(text: string, diagrams: ReadonlyMap<string, CapturedDiagra
   return blocks;
 }
 
-export function MarkdownText({ text, diagrams = [] }: MarkdownTextProps) {
-  const diagramsById = new Map(diagrams.map((diagram) => [diagram.id, diagram]));
-  return <div className="min-w-0 break-words leading-relaxed">{renderBlocks(text, diagramsById)}</div>;
-}
+export const MarkdownText = memo(function MarkdownText({ text, diagrams = [] }: MarkdownTextProps) {
+  const rendered = useMemo(() => {
+    const diagramsById = new Map(diagrams.map((diagram) => [diagram.id, diagram]));
+    return renderBlocks(text, diagramsById);
+  }, [text, diagrams]);
+  return <div className="min-w-0 break-words leading-relaxed">{rendered}</div>;
+});

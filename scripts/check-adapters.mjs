@@ -178,6 +178,38 @@ if (
   throw new Error('Invalid Qwen adapter or URL scope');
 }
 
+const wenxin = JSON.parse(await readFile(path.join(adapterDir, 'wenxin.json'), 'utf8'));
+if (
+  !validate(wenxin) ||
+  wenxin.provider !== 'wenxin' ||
+  wenxin.displayName !== '文心一言' ||
+  wenxin.urls.app !== 'https://wenxin.baidu.com/' ||
+  wenxin.urls.login !== 'https://wenxin.baidu.com/' ||
+  !wenxin.inputSelectors.includes('textarea#chat-textarea') ||
+  !wenxin.sendButtonSelectors.includes('#ci-submit-button-ai') ||
+  !wenxin.stopButtonSelectors.includes('img.ci-submit-pause') ||
+  wenxin.inputStrategy !== 'default' ||
+  wenxin.sendStrategy !== 'click'
+) {
+  throw new Error('Invalid Wenxin adapter or URL scope');
+}
+
+const mistral = JSON.parse(await readFile(path.join(adapterDir, 'mistral.json'), 'utf8'));
+if (
+  !validate(mistral) ||
+  mistral.provider !== 'mistral' ||
+  mistral.displayName !== 'Mistral' ||
+  mistral.urls.app !== 'https://chat.mistral.ai/' ||
+  mistral.urls.login !== 'https://chat.mistral.ai/login' ||
+  !mistral.inputSelectors.includes('.ProseMirror[contenteditable="true"]') ||
+  !mistral.sendButtonSelectors.includes('form button[type="submit"][aria-label="Send"]') ||
+  !mistral.stopButtonSelectors.includes('button[aria-label="Stop generation"]') ||
+  mistral.inputStrategy !== 'prosemirror-paste' ||
+  mistral.sendStrategy !== 'click'
+) {
+  throw new Error('Invalid Mistral adapter or URL scope');
+}
+
 const assertEqual = (actual, expectedValue, label) => {
   const actualJson = JSON.stringify(actual);
   const expectedJson = JSON.stringify(expectedValue);

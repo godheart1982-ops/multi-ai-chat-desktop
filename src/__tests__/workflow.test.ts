@@ -1452,6 +1452,69 @@ describe('workflow engine', () => {
     ]);
   });
 
+  it('retries Gemini once when it returns the canned text-AI refusal and uses the retried answer', async () => {
+    let geminiCalls = 0;
+    const sent: AIProvider[] = [];
+    vi.mocked(host.provider.send).mockImplementation(async (provider) => {
+      sent.push(provider);
+      queueMicrotask(() => {
+        if (provider === 'gemini') {
+          geminiCalls += 1;
+          if (geminiCalls === 1) {
+            publishBridgeMessage(done(provider, '我只是一个文本 AI，在这方面没法帮到你。'));
+            return;
+          }
+        }
+        publishBridgeMessage(done(provider, `real answer from ${provider}`));
+      });
+    });
+
+    const workflowPromise = runWorkflow({
+      mode: 'roundtable',
+      text: 'topic',
+      roles: { first: 'gemini', second: 'chatgpt' },
+      roundtableRounds: 2,
+      skipFailedSteps: true,
+    });
+    await vi.advanceTimersByTimeAsync(2_000);
+    const result = await workflowPromise;
+
+    expect(result).toEqual({ ok: true });
+    expect(geminiCalls).toBe(3); // 1 failed + 1 retry in round 1, then 1 normal call in round 2
+    expect(sent).toEqual(['gemini', 'gemini', 'chatgpt', 'gemini', 'chatgpt']);
+  });
+
+  it('forwards skipFailedSteps in serial runWorkflow modes so a mid-run provider error skips and finishes', async () => {
+    const sent: AIProvider[] = [];
+    const systemErrors: BridgeMessage[] = [];
+    const unsubscribe = onBridgeMessage((message: BridgeMessage) => {
+      if (String(message.provider) === 'system') systemErrors.push(message);
+    });
+    vi.mocked(host.provider.send).mockImplementation(async (provider) => {
+      sent.push(provider);
+      queueMicrotask(() => {
+        if (provider === 'gemini') {
+          publishBridgeMessage(done(provider, '[Error: provider page reloaded]'));
+          return;
+        }
+        publishBridgeMessage(done(provider, `reply from ${provider}`));
+      });
+    });
+
+    const result = await runWorkflow({
+      mode: 'roundtable',
+      text: 'topic',
+      roles: { first: 'chatgpt', second: 'gemini', summary: 'claude' },
+      roundtableRounds: 2,
+      skipFailedSteps: true,
+    });
+    unsubscribe();
+
+    expect(result).toEqual({ ok: true });
+    expect(systemErrors).toEqual([]);
+    expect(sent).toEqual(['chatgpt', 'gemini', 'chatgpt', 'gemini', 'claude']);
+  });
+
   it('emits the distinct terminal system error shape and pins the skip string codepoint', () => {
     const messages: BridgeMessage[] = [];
     const unsubscribe = onBridgeMessage((message: BridgeMessage) => messages.push(message));

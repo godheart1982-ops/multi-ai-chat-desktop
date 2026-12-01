@@ -156,6 +156,7 @@ export interface ExecuteGraphParams {
   roles?: ModeRoles | Partial<Record<RoleKey, AIProvider>>;
   targets?: AIProvider[];
   checkpoints?: boolean;
+  skipFailedSteps?: boolean;
   locale?: Locale;
   responseLanguagePolicy?: ResponseLanguagePolicy;
 }

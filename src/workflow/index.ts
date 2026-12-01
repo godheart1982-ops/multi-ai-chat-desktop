@@ -45,6 +45,7 @@ export interface RunWorkflowParams {
   targets?: AIProvider[];
   activeProviders?: readonly AIProvider[];
   checkpoints?: boolean;
+  skipFailedSteps?: boolean;
   locale?: Locale;
   snapshotPersistence?: boolean;
   snapshotRedactionTier?: SnapshotRedactionTier;
@@ -80,6 +81,7 @@ async function runPreparedWorkflow({
   targets,
   activeProviders,
   checkpoints,
+  skipFailedSteps,
   locale,
   snapshotPersistence,
   snapshotRedactionTier,
@@ -101,7 +103,11 @@ async function runPreparedWorkflow({
       const preflight = await preflightGraph(graph, roles, activeProviders);
       if (!preflight.ok) return { ok: false, preflight };
 
-      await executeGraph(graph, { text, context, roles, checkpoints, locale, responseLanguagePolicy }, graphOptions);
+      await executeGraph(
+        graph,
+        { text, context, roles, checkpoints, skipFailedSteps, locale, responseLanguagePolicy },
+        graphOptions,
+      );
       return { ok: true };
     }
 
@@ -115,7 +121,7 @@ async function runPreparedWorkflow({
           : targets.filter((provider) => sendable.includes(provider) && active.includes(provider));
       await executeGraph(
         workflowGraphs.free,
-        { text, context, targets: targetSet, checkpoints, locale, responseLanguagePolicy },
+        { text, context, targets: targetSet, checkpoints, skipFailedSteps, locale, responseLanguagePolicy },
         graphOptions,
       );
       return { ok: true };
@@ -133,7 +139,11 @@ async function runPreparedWorkflow({
     const preflight = await preflightGraph(graph, roles, activeProviders);
     if (!preflight.ok) return { ok: false, preflight };
 
-    await executeGraph(graph, { text, context, roles, checkpoints, locale, responseLanguagePolicy }, graphOptions);
+    await executeGraph(
+      graph,
+      { text, context, roles, checkpoints, skipFailedSteps, locale, responseLanguagePolicy },
+      graphOptions,
+    );
 
     return { ok: true };
   } catch (error) {

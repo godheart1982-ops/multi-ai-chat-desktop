@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { CapturedDiagram } from '../../shared/diagrams';
+import { isSafeCapturedImageSrc, type CapturedDiagram } from '../../shared/diagrams';
 import { sanitizeSvg } from './svgSanitizer';
 
 let mermaidLoader: Promise<typeof import('mermaid').default> | undefined;
@@ -48,7 +48,22 @@ export function MermaidDiagram({ source }: { source: string }) {
 }
 
 export function CapturedSvgDiagram({ diagram }: { diagram: CapturedDiagram }) {
-  return <SvgImage svg={diagram.svg} summary={diagram.summary || 'SVG diagram'} />;
+  if (diagram.imageSrc && isSafeCapturedImageSrc(diagram.imageSrc)) {
+    return (
+      <figure className="my-3 overflow-x-auto rounded-md border border-zinc-200 bg-white p-3 dark:border-zinc-800">
+        <img
+          className="h-auto max-w-full rounded"
+          src={diagram.imageSrc}
+          alt={diagram.summary || 'Generated image'}
+          loading="lazy"
+        />
+      </figure>
+    );
+  }
+  if (diagram.svg) {
+    return <SvgImage svg={diagram.svg} summary={diagram.summary || 'SVG diagram'} />;
+  }
+  return <p className="my-3 text-sm text-zinc-500">[{diagram.summary || 'Diagram'}]</p>;
 }
 
 function SvgImage({ svg, summary }: { svg: string; summary: string }) {

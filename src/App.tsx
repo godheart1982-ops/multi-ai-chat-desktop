@@ -35,6 +35,7 @@ import {
   beginNewConversationSession,
   createConversationSession,
   loadConversationSessions,
+  normalizeConversationSessions,
   removeConversationSession,
   saveConversationSessionsWithQuotaRecovery,
   sessionContentChanged,
@@ -92,6 +93,7 @@ import {
   waitForPresentationTargetBounds,
 } from './ui/presentationCommands';
 import { buildBrainstormGraph, buildCodingGraph, buildConsultGraph, buildDebateGraph, buildRoundtableGraph, preflightGraph } from './workflow/graph';
+import { isGeminiTransientRefusal } from './workflow/providerResponse';
 import { defaultRolesForPreset, presetForId } from './ui/presetCatalogData';
 import { buildPreflightDialogModel } from './ui/preflightModel';
 import { preflightFromResult, type PreflightSubject } from './ui/preflightFromResult';
@@ -174,23 +176,21 @@ function conversationMessages(messages: readonly Bubble[]): ConversationSessionM
 }
 
 function persistConversationSessions(sessions: readonly ConversationSession[]): ConversationSession[] {
-  const result = saveConversationSessionsWithQuotaRecovery(sessions);
-  if (!result.saved) {
-    recordEventLog({
-      kind: 'workflow-error',
-      summary: 'Conversation history save failed; recent messages may be lost on restart',
-      detail: { sessions: sessions.length, reason: result.reason ?? 'unknown' },
+  const normalized = normalizeConversationSessions(sessions);
+  const serialized = JSON.stringify(normalized);
+  void Promise.resolve()
+    .then(() => host.conversations.save(serialized))
+    .catch(() => {
+      const result = saveConversationSessionsWithQuotaRecovery(normalized);
+      if (!result.saved) {
+        recordEventLog({
+          kind: 'workflow-error',
+          summary: 'Conversation history save failed; recent messages may be lost on restart',
+          detail: { sessions: normalized.length, reason: result.reason ?? 'unknown' },
+        });
+      }
     });
-    return [...sessions];
-  }
-  if (result.evictedSessionIds.length > 0) {
-    recordEventLog({
-      kind: 'workflow-error',
-      summary: 'Oldest conversation history was removed to stay within local storage quota',
-      detail: { evictedSessionIds: result.evictedSessionIds.join(',') },
-    });
-  }
-  return result.sessions;
+  return normalized;
 }
 
 function bubblesFromSession(session: ConversationSession): Bubble[] {
@@ -497,7 +497,76 @@ export default function App() {
     saveSessionSidebarCollapsed(sessionSidebarCollapsed);
   }, [sessionSidebarCollapsed]);
 
+  const activeSessionHasUserInteractionRef = useRef(false);
+  const lastSyncedBoundsRef = useRef<Partial<Record<AIProvider, string>>>({});
+  const pendingChunkUpdatesRef = useRef<
+    Map<
+      string,
+      {
+        id: string;
+        provider: AIProvider;
+        modeRole?: string;
+        content: string;
+        diagrams: CapturedDiagram[];
+        truncated: boolean;
+      }
+    >
+  >(new Map());
+  const chunkFlushTimerRef = useRef<number | undefined>();
+
   useEffect(() => {
+    lastSyncedBoundsRef.current = {};
+  }, [overlayGuardOpen, centerSurface, presentation]);
+
+  useEffect(() => {
+    return () => {
+      if (chunkFlushTimerRef.current !== undefined) {
+        window.clearTimeout(chunkFlushTimerRef.current);
+        chunkFlushTimerRef.current = undefined;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    void Promise.resolve()
+      .then(() => host.conversations.load())
+      .then((raw) => {
+        if (disposed) return;
+        if (raw === null) {
+          // One-time seamless migration from legacy localStorage to AppData conversations.json.
+          const legacy = loadConversationSessions();
+          if (legacy.length > 0) {
+            void host.conversations.save(JSON.stringify(legacy)).catch(() => undefined);
+          }
+          return;
+        }
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          return;
+        }
+        const diskSessions = normalizeConversationSessions(parsed);
+        if (diskSessions.length === 0) return;
+        if (activeSessionHasUserInteractionRef.current) return;
+        const active = diskSessions[0];
+        setSessions(diskSessions);
+        setActiveSessionId(active.id);
+        setMessages(bubblesFromSession(active));
+        setMode(active.mode);
+        setPresetId(active.presetId ?? active.mode);
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const isStreaming = messages.some((message) => message.role === 'ai' && !message.final);
+    if (messages.length > 0) activeSessionHasUserInteractionRef.current = true;
+    const delayMs = isStreaming ? 4000 : 600;
     const timer = window.setTimeout(() => {
       setSessions((current) => {
         const existing = current.find((session) => session.id === activeSessionId);
@@ -515,7 +584,7 @@ export default function App() {
         });
         return persistConversationSessions(next);
       });
-    }, 300);
+    }, delayMs);
     return () => window.clearTimeout(timer);
   }, [activeSessionId, messages, mode, presetId]);
 
@@ -771,6 +840,78 @@ export default function App() {
       ) {
         setCenterSurfaceMode('native');
       }
+      const flushPendingChunks = () => {
+        if (chunkFlushTimerRef.current !== undefined) {
+          window.clearTimeout(chunkFlushTimerRef.current);
+          chunkFlushTimerRef.current = undefined;
+        }
+        if (pendingChunkUpdatesRef.current.size === 0) return;
+        const updates = new Map(pendingChunkUpdatesRef.current);
+        pendingChunkUpdatesRef.current.clear();
+        setMessages((current) => {
+          const next = [...current];
+          const indexById = new Map(next.map((bubble, index) => [bubble.id, index]));
+          for (const update of updates.values()) {
+            const idx = indexById.get(update.id);
+            if (idx !== undefined) {
+              const prev = next[idx];
+              if (
+                prev.content === update.content &&
+                prev.truncated === update.truncated &&
+                prev.diagrams === update.diagrams
+              ) {
+                continue;
+              }
+              next[idx] = {
+                ...prev,
+                content: update.content,
+                diagrams: update.diagrams,
+                truncated: update.truncated,
+              };
+            } else {
+              indexById.set(update.id, next.length);
+              next.push({
+                id: update.id,
+                role: 'ai',
+                provider: update.provider,
+                modeRole: update.modeRole,
+                content: update.content,
+                diagrams: update.diagrams,
+                truncated: update.truncated,
+                final: false,
+              });
+            }
+          }
+          return next;
+        });
+      };
+
+      if (message.action === 'RESPONSE_CHUNK') {
+        pendingChunkUpdatesRef.current.set(active.id, {
+          id: active.id,
+          provider: message.provider,
+          modeRole: active.label,
+          content,
+          diagrams,
+          truncated,
+        });
+        if (chunkFlushTimerRef.current === undefined) {
+          chunkFlushTimerRef.current = window.setTimeout(flushPendingChunks, 120);
+        }
+        return;
+      }
+
+      pendingChunkUpdatesRef.current.delete(active.id);
+      flushPendingChunks();
+      if (message.action === 'RESPONSE_DONE' && isGeminiTransientRefusal(message.provider, content)) {
+        const failedId = active.id;
+        setMessages((current) => current.filter((bubble) => bubble.id !== failedId));
+        activeResponses.current.set(message.provider, {
+          ...active,
+          id: createConversationMessageId('ai'),
+        });
+        return;
+      }
       setMessages((current) => {
         const id = active.id;
         const existing = current.find((bubble) => bubble.id === id);
@@ -971,19 +1112,27 @@ export default function App() {
     [ensureProviderLoadedHidden, openProvider],
   );
 
-  const syncBounds = useCallback(async (provider: AIProvider) => {
-    if (statesRef.current[provider].webview !== 'loaded') return;
+  const syncBounds = useCallback(async (provider: AIProvider, force = false) => {
+    if (statesRef.current[provider].webview !== 'loaded') {
+      delete lastSyncedBoundsRef.current[provider];
+      return;
+    }
     const shouldPaintCenter =
       presentationRef.current[provider] === 'center' &&
       centerSurfaceRef.current === 'native' &&
       !userHiddenRef.current.has(provider) &&
       !overlayGuardOpenRef.current;
     if (!shouldPaintCenter) {
+      if (!force && lastSyncedBoundsRef.current[provider] === 'parked') return;
+      lastSyncedBoundsRef.current[provider] = 'parked';
       await host.provider.park(provider, hiddenProviderLoadBounds());
       return;
     }
     const rect = boundsForProvider(provider);
     if (!rect) return;
+    const key = `center:${Math.round(rect.x)},${Math.round(rect.y)},${Math.round(rect.width)},${Math.round(rect.height)}`;
+    if (!force && lastSyncedBoundsRef.current[provider] === key) return;
+    lastSyncedBoundsRef.current[provider] = key;
     await host.layout.setBounds(provider, rect);
   }, [boundsForProvider]);
 
@@ -1428,7 +1577,7 @@ export default function App() {
       }
     }
 
-    const timer = window.setInterval(onResize, 2500);
+    const timer = window.setInterval(onResize, 10_000);
     onResize();
     return () => {
       window.removeEventListener('resize', onResize);
@@ -1501,6 +1650,7 @@ export default function App() {
         roundtableRounds: snapshotSettings.roundtableRounds,
         targets: workflowTargets,
         activeProviders: snapshotSettings.activeProviders,
+        skipFailedSteps: true,
         locale: localeRef.current,
         snapshotPersistence: snapshotSettings.snapshotPersistence,
         snapshotRedactionTier: snapshotSettings.snapshotRedactionTier,

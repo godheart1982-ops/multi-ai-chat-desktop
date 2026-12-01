@@ -99,6 +99,8 @@ const USER_MESSAGE_ANCESTOR_SELECTOR = [
   '[data-chatgpt-search-unit-key$=":user"]',
   '.chat-question-card-wrap',
   '.message-card-wrap.question',
+  '.conversation-flow-question-container',
+  '.cs-question-bubble',
 ].join(', ');
 
 // A finished ChatGPT turn grows a copy control, without needing hover. The stop button is removed
@@ -675,7 +677,9 @@ class InactiveSendOperationError extends Error {
       (activeAdapter.provider === 'kimi' ||
         activeAdapter.provider === 'deepseek' ||
         activeAdapter.provider === 'doubao' ||
-        activeAdapter.provider === 'qwen') &&
+        activeAdapter.provider === 'qwen' ||
+        activeAdapter.provider === 'wenxin' ||
+        activeAdapter.provider === 'mistral') &&
       hasDetector(activeAdapter.loggedOutDetectors)
     ) {
       reportStatus();
@@ -686,7 +690,11 @@ class InactiveSendOperationError extends Error {
             ? 'DeepSeek'
             : activeAdapter.provider === 'doubao'
               ? '豆包'
-              : '千问';
+              : activeAdapter.provider === 'qwen'
+                ? '千问'
+                : activeAdapter.provider === 'wenxin'
+                  ? '文心一言'
+                  : 'Mistral';
       if (challengeErrorAsDone) {
         doneWithError(`${loginRequiredLabel} login is required`, activeAdapter.provider, sendOperation);
       }
@@ -1389,6 +1397,8 @@ class InactiveSendOperationError extends Error {
     deepseek: ['deepseek'],
     doubao: ['豆包', 'doubao'],
     qwen: ['千问', 'qwen'],
+    wenxin: ['文心一言', '文心助手', '文心', 'wenxin'],
+    mistral: ['mistral', 'le chat', 'vibe'],
   };
   const NO_RESPONSE_IDLE_TIMEOUT_MS = 90_000;
 

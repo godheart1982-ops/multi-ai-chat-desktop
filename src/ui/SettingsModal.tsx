@@ -18,6 +18,7 @@ import {
   MODE_ROLE_LABEL_KEYS,
   MODE_ROLE_MODE_LABEL_KEYS,
   assignModeRole,
+  brainstormHasSummary,
   brainstormSeatCount,
   codingHasReviewer2,
   codingHasTester2,
@@ -30,6 +31,7 @@ import {
   replaceModeRoleProvider,
   roundtableHasSummary,
   roundtableSeatCount,
+  setBrainstormIncludeSummary,
   setBrainstormSeatCount,
   setCodingIncludeReviewer2,
   setCodingIncludeTester2,
@@ -697,7 +699,7 @@ export function SettingsModal({
                       </div>
                     ) : null}
                     {roleMode === 'brainstorm' ? (
-                      <div className="flex flex-wrap items-center gap-3 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
                         <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
                           <span>{t('settings.modeRoles.roundtable.seatCount')}</span>
                           <select
@@ -720,6 +722,24 @@ export function SettingsModal({
                             <option value={5}>5</option>
                             <option value={6}>6</option>
                           </select>
+                        </label>
+                        <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                          <input
+                            type="checkbox"
+                            checked={brainstormHasSummary(draft.modeRoles.brainstorm)}
+                            disabled={!lineupComplete || saving}
+                            onChange={(event) =>
+                              updateDraft({
+                                modeRoles: setBrainstormIncludeSummary(
+                                  draft.modeRoles,
+                                  event.target.checked,
+                                  draft.activeProviders,
+                                ),
+                              })
+                            }
+                            className="h-3.5 w-3.5 accent-sky-700"
+                          />
+                          <span>{t('settings.modeRoles.roundtable.includeSummary')}</span>
                         </label>
                       </div>
                     ) : null}
@@ -832,38 +852,18 @@ export function SettingsModal({
           </div>
         ) : null}
 
-        <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-          <div className="space-y-1 text-xs text-zinc-500 dark:text-zinc-400">
-            <div>
-              <SettingsExternalLink
-                url="https://ted-h.com"
-                label={t('settings.madeByTedH')}
-                errorMessage={t('settings.externalLinkFailed')}
-                className="text-sky-700 underline underline-offset-2 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100"
-              />
-              <span> · Ted Huang · </span>
-              <span className="select-all">TED@TED-H.com</span>
-            </div>
-            <SettingsExternalLink
-              url="https://ai-sister.com"
-              label={t('settings.sponsoredByAiSister')}
-              errorMessage={t('settings.externalLinkFailed')}
-              className="text-sky-700 underline underline-offset-2 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100"
-            />
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            <button type="button" className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 disabled:opacity-50" onClick={closeSettings} disabled={saving}>
-              {t('settings.cancel')}
-            </button>
-            <button
-              type="button"
-              className="min-w-16 border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950 px-3 py-1.5 text-sm text-sky-700 dark:text-sky-100 hover:bg-sky-100 dark:hover:bg-sky-900 disabled:cursor-not-allowed disabled:opacity-50"
-              onClick={() => void save()}
-              disabled={!draft || !canSaveLineup || saving}
-            >
-              {saved ? t('settings.saved') : t('settings.save')}
-            </button>
-          </div>
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          <button type="button" className="px-3 py-1.5 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 disabled:opacity-50" onClick={closeSettings} disabled={saving}>
+            {t('settings.cancel')}
+          </button>
+          <button
+            type="button"
+            className="min-w-16 border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950 px-3 py-1.5 text-sm text-sky-700 dark:text-sky-100 hover:bg-sky-100 dark:hover:bg-sky-900 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => void save()}
+            disabled={!draft || !canSaveLineup || saving}
+          >
+            {saved ? t('settings.saved') : t('settings.save')}
+          </button>
         </div>
     </ModalDialog>
   );

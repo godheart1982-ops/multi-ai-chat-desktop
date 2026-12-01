@@ -36,6 +36,8 @@ const PROVIDER_ACCENTS: Record<AIProvider, ProviderAccent> = {
   deepseek: { solid: '#4d6bfe', shadow: 'rgba(77, 107, 254, 0.48)' },
   doubao: { solid: '#3278ff', shadow: 'rgba(50, 120, 255, 0.48)' },
   qwen: { solid: '#7c5cff', shadow: 'rgba(124, 92, 255, 0.48)' },
+  wenxin: { solid: '#2932e1', shadow: 'rgba(41, 50, 225, 0.48)' },
+  mistral: { solid: '#ff7000', shadow: 'rgba(255, 112, 0, 0.48)' },
 };
 
 export type AiSisterAvatarSize = 'xs' | 'sm' | 'md' | 'lg';

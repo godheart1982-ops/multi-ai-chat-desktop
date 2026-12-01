@@ -1,5 +1,8 @@
 import {
+  imageDiagramMarker,
+  isSafeCapturedImageSrc,
   MAX_CAPTURED_DIAGRAMS,
+  MAX_CAPTURED_IMAGE_SRC_LENGTH,
   MAX_CAPTURED_SVG_LENGTH,
   MAX_DIAGRAM_SUMMARY_LENGTH,
   svgDiagramMarker,
@@ -91,7 +94,8 @@ function serializeNode(node: Node, context: SerializationContext): string {
   if (tag === 'DEL' || tag === 'S' || tag === 'STRIKE') return wrapInline(content, '~~');
   if (tag === 'CODE') return inlineCode(element.textContent ?? content);
   if (tag === 'A') return serializeLink(element, content);
-  if (tag === 'IMG' || tag === 'CANVAS' || tag === 'VIDEO') return '';
+  if (tag === 'IMG') return block(serializeImageDiagram(element, context));
+  if (tag === 'CANVAS' || tag === 'VIDEO') return '';
   if (tag === 'LI') return block(content);
   return BLOCK_TAGS.has(tag) ? block(content) : content;
 }
@@ -106,6 +110,100 @@ function serializeSvgDiagram(element: Element, context: SerializationContext): s
   const id = `diagram-${context.diagrams.length + 1}`;
   context.diagrams.push({ id, svg, summary });
   return svgDiagramMarker(id, summary);
+}
+
+const MIN_CAPTURED_IMAGE_DIMENSION = 120;
+const MAX_CAPTURED_IMAGE_CANVAS_DIM = 1280;
+const encodedImageCache = new WeakMap<Element, { src: string; width: number; height: number; encoded: string | null }>();
+
+function imageElementDimensions(element: Element): { width: number; height: number } {
+  const img = element as Element & {
+    naturalWidth?: unknown;
+    naturalHeight?: unknown;
+    width?: unknown;
+    height?: unknown;
+    getBoundingClientRect?: () => { width: number; height: number };
+  };
+  const naturalW = typeof img.naturalWidth === 'number' && Number.isFinite(img.naturalWidth) ? img.naturalWidth : 0;
+  const naturalH = typeof img.naturalHeight === 'number' && Number.isFinite(img.naturalHeight) ? img.naturalHeight : 0;
+  if (naturalW > 0 && naturalH > 0) return { width: naturalW, height: naturalH };
+  const rect = typeof img.getBoundingClientRect === 'function' ? img.getBoundingClientRect() : null;
+  if (rect && rect.width > 0 && rect.height > 0) return { width: rect.width, height: rect.height };
+  const attrW = typeof img.width === 'number' ? img.width : Number(attribute(element, 'width') ?? 0);
+  const attrH = typeof img.height === 'number' ? img.height : Number(attribute(element, 'height') ?? 0);
+  return {
+    width: Number.isFinite(attrW) && attrW > 0 ? attrW : 0,
+    height: Number.isFinite(attrH) && attrH > 0 ? attrH : 0,
+  };
+}
+
+function encodeImageViaCanvas(element: Element, width: number, height: number): string | null {
+  const doc = (element as Element & { ownerDocument?: Document | null }).ownerDocument ?? (typeof document !== 'undefined' ? document : null);
+  if (!doc || typeof doc.createElement !== 'function') return null;
+  const img = element as Element & { complete?: unknown; naturalWidth?: unknown; naturalHeight?: unknown };
+  if (img.complete === false || typeof img.naturalWidth !== 'number' || img.naturalWidth <= 0) return null;
+  const attempts: Array<{ maxDim: number; quality: number }> = [
+    { maxDim: MAX_CAPTURED_IMAGE_CANVAS_DIM, quality: 0.85 },
+    { maxDim: 960, quality: 0.7 },
+  ];
+  for (const { maxDim, quality } of attempts) {
+    try {
+      const scale = Math.min(1, maxDim / Math.max(width, height));
+      const targetWidth = Math.max(1, Math.round(width * scale));
+      const targetHeight = Math.max(1, Math.round(height * scale));
+      const canvas = doc.createElement('canvas');
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      const ctx = canvas.getContext?.('2d');
+      if (!ctx) return null;
+      ctx.drawImage(element as CanvasImageSource, 0, 0, targetWidth, targetHeight);
+      const webp = canvas.toDataURL('image/webp', quality);
+      if (isSafeCapturedImageSrc(webp) && webp.length <= MAX_CAPTURED_IMAGE_SRC_LENGTH) return webp;
+      const png = canvas.toDataURL('image/png');
+      if (isSafeCapturedImageSrc(png) && png.length <= MAX_CAPTURED_IMAGE_SRC_LENGTH) return png;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function serializeImageDiagram(element: Element, context: SerializationContext): string {
+  if (attribute(element, 'role') === 'presentation') return '';
+  const { width, height } = imageElementDimensions(element);
+  if (width < MIN_CAPTURED_IMAGE_DIMENSION || height < MIN_CAPTURED_IMAGE_DIMENSION) return '';
+  if (context.diagrams.length >= MAX_CAPTURED_DIAGRAMS) return '';
+
+  const img = element as Element & { currentSrc?: unknown; src?: unknown; alt?: unknown };
+  const rawSrc = (
+    (typeof img.currentSrc === 'string' && img.currentSrc.trim()) ||
+    (typeof img.src === 'string' && img.src.trim()) ||
+    attribute(element, 'src') ||
+    ''
+  ).trim();
+  const rawAlt = (typeof img.alt === 'string' ? img.alt : attribute(element, 'alt') ?? '').trim();
+  const summary = normalizeText(rawAlt).trim().slice(0, MAX_DIAGRAM_SUMMARY_LENGTH);
+
+  let imageSrc: string | null = null;
+  if (/^data:image\//i.test(rawSrc) && isSafeCapturedImageSrc(rawSrc)) {
+    imageSrc = rawSrc;
+  } else {
+    const cached = encodedImageCache.get(element);
+    if (cached && cached.src === rawSrc && cached.width === width && cached.height === height) {
+      imageSrc = cached.encoded;
+    } else {
+      const encoded = encodeImageViaCanvas(element, width, height);
+      imageSrc = encoded ?? (isSafeCapturedImageSrc(rawSrc) ? rawSrc : null);
+      if (typeof WeakMap !== 'undefined' && element && typeof element === 'object') {
+        encodedImageCache.set(element, { src: rawSrc, width, height, encoded: imageSrc });
+      }
+    }
+  }
+  if (!imageSrc) return '';
+
+  const id = `diagram-${context.diagrams.length + 1}`;
+  context.diagrams.push({ id, imageSrc, summary });
+  return imageDiagramMarker(id, summary);
 }
 
 function svgTextSummary(root: Element): string {

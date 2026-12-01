@@ -12,8 +12,8 @@ const README_PORTABLE = `Multi-AI Chat Desktop 便携版使用说明
 欢迎使用 Multi-AI Chat Desktop！
 本程序为免安装便携版，无需 API Key，直接复用你在网页端已登录的 AI 账号，支持多家 AI 并行问答与多角色协作工作流。
 
-支持 9 家 AI（可在设置中自由启用 1～9 家）：
-ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包、千问
+支持 11 家 AI（可在设置中自由启用 1～11 家）：
+ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包、千问、文心一言、Mistral
 
 
 一、快速开始
@@ -22,7 +22,7 @@ ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包、千问
 2. 双击运行 multi-ai-chat-desktop.exe。
    - 若 Windows 弹出 SmartScreen 未知发布者提示，点击「更多信息 -> 仍要运行」。
    - 需要系统已安装 Microsoft Edge WebView2（Windows 10/11 通常已自带；若缺失可前往 https://developer.microsoft.com/microsoft-edge/webview2/ 下载）。
-3. 点击右上角「设置 -> 启用的 AI」，自由勾选 1～9 家你想用的 AI。
+3. 点击右上角「设置 -> 启用的 AI」，自由勾选 1～11 家你想用的 AI。
 4. 在左侧「AI 连接」区域依次点击各家卡片，在内置网页中登录对应账号。
 5. 状态变为绿色「就绪」后，即可开始提问。
 
@@ -41,7 +41,7 @@ ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包、千问
 ----------------------------------------
 可在「设置 -> 工作流角色」中自由调整席位数与每席对应的 AI：
 
-1. 自由模式（1～9 家并行）
+1. 自由模式（1～11 家并行）
    选中的 AI 同时独立作答，适合快速比对答案与日常提问。
 
 2. 多方咨询（2～4 位并行初答 -> 可选审查 -> 最终总结）

@@ -158,19 +158,19 @@ export function buildCodingGraph(rolesConfig: CodingRoles = DEFAULT_CODING_ROLES
     coderV2MultiArgs.push(
       { kind: 'output', node: 'reviewer2Code' },
       { kind: 'providerName', provider: { type: 'role', role: 'reviewer2' } },
-      { kind: 'literal', value: '安全與效能複審' },
+      { kind: 'literal', value: '安全与性能复审' },
     );
   }
   coderV2MultiArgs.push(
     { kind: 'output', node: 'testerCases' },
     { kind: 'providerName', provider: { type: 'role', role: 'tester' } },
-    { kind: 'literal', value: '測試報告' },
+    { kind: 'literal', value: '测试报告' },
   );
   if (hasTester2) {
     coderV2MultiArgs.push(
       { kind: 'output', node: 'tester2Cases' },
       { kind: 'providerName', provider: { type: 'role', role: 'tester2' } },
-      { kind: 'literal', value: '邊界與異常測試報告' },
+      { kind: 'literal', value: '边界与异常测试报告' },
     );
   }
 

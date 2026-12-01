@@ -178,6 +178,30 @@ describe('serializeResponseText', () => {
     expect(serializeResponse(icon as unknown as Element)).toEqual({ text: '', diagrams: [] });
   });
 
+  it('captures large raster images separately and ignores small avatars/icons', () => {
+    const dataSrc = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+    const largeImg = Object.assign(
+      element('img', [], { src: dataSrc, alt: '三条技术路线对比图' }),
+      { naturalWidth: 800, naturalHeight: 600, src: dataSrc, alt: '三条技术路线对比图' },
+    );
+    const tinyIcon = Object.assign(
+      element('img', [], { src: 'https://example.com/favicon.png', alt: 'icon' }),
+      { naturalWidth: 24, naturalHeight: 24, src: 'https://example.com/favicon.png', alt: 'icon' },
+    );
+    const result = serializeResponse(
+      element('div', [element('p', [text('前文')]), tinyIcon, largeImg, element('p', [text('后文')])]) as unknown as Element,
+    );
+
+    expect(result.text).toBe('前文\n\n[Image diagram-1: 三条技术路线对比图]\n\n后文');
+    expect(result.diagrams).toEqual([
+      {
+        id: 'diagram-1',
+        imageSrc: dataSrc,
+        summary: '三条技术路线对比图',
+      },
+    ]);
+  });
+
   it('keeps rendered math instead of dropping the aria-hidden formula', () => {
     const katex = (tex: string, glyphs: string) =>
       element('span', [

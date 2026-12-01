@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  imageDiagramMarker,
+  isSafeCapturedImageSrc,
   MAX_CAPTURED_SVG_LENGTH,
   normalizeCapturedDiagrams,
+  parseDiagramMarker,
   parseSvgDiagramMarker,
   svgDiagramMarker,
 } from '../../shared/diagrams';
+import { buildMarkdown } from '../ui/exportMarkdown';
 
 describe('captured diagrams', () => {
   it('round-trips diagram markers and rejects ambiguous input', () => {
@@ -20,5 +24,29 @@ describe('captured diagrams', () => {
       { id: 'diagram-1', svg: '<svg><text>API</text></svg>', summary: 'API diagram' },
     ]);
     expect(normalizeCapturedDiagrams('not an array')).toEqual([]);
+  });
+
+  it('normalizes safe raster image diagrams and exports them inline in Markdown', () => {
+    const marker = imageDiagramMarker('diagram-1', '架构流程图');
+    expect(parseDiagramMarker(marker)).toBe('diagram-1');
+    const dataSrc = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+    expect(isSafeCapturedImageSrc(dataSrc)).toBe(true);
+    expect(isSafeCapturedImageSrc('https://files.oaiusercontent.com/chart.png')).toBe(true);
+    expect(isSafeCapturedImageSrc('javascript:alert(1)')).toBe(false);
+    expect(isSafeCapturedImageSrc('http://example.com/a.png')).toBe(false);
+    expect(isSafeCapturedImageSrc('data:image/svg+xml;base64,PHN2Zz4=')).toBe(false);
+
+    const normalized = normalizeCapturedDiagrams([
+      { id: 'diagram-1', imageSrc: dataSrc, summary: '架构流程图' },
+      { id: 'diagram-2', imageSrc: 'javascript:alert(1)', summary: 'bad' },
+    ]);
+    expect(normalized).toEqual([{ id: 'diagram-1', imageSrc: dataSrc, summary: '架构流程图' }]);
+
+    const md = buildMarkdown(
+      [{ role: 'ai', provider: 'chatgpt', content: `前文\n\n${marker}\n\n后文`, diagrams: normalized }],
+      'free',
+      new Date('2026-12-01T00:00:00Z'),
+    );
+    expect(md.content).toContain(`![架构流程图](${dataSrc})`);
   });
 });

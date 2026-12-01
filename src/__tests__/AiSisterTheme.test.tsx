@@ -33,6 +33,12 @@ describe('AI-Sister commemorative theme components', () => {
     expect(html).toContain('data-provider="qwen"');
     expect(html).toContain('>千</span>');
     expect(html).not.toContain('<img');
+    const wenxinHtml = renderToStaticMarkup(<AiSisterAvatar provider="wenxin" size="md" />);
+    expect(wenxinHtml).toContain('data-provider="wenxin"');
+    expect(wenxinHtml).toContain('>文</span>');
+    const mistralHtml = renderToStaticMarkup(<AiSisterAvatar provider="mistral" size="md" />);
+    expect(mistralHtml).toContain('data-provider="mistral"');
+    expect(mistralHtml).toContain('>M</span>');
   });
 
   it('uses the supplied Meta AI portrait for the optional provider', () => {

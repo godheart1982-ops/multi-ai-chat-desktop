@@ -112,7 +112,10 @@ export const promptBuilders: Record<string, PromptBuilder> = {
       context.provider ?? 'chatgpt',
       historyArg(args, 3),
       args[4] !== undefined ? numberArg(args, 4) : undefined,
+      args[5] !== undefined ? Boolean(numberArg(args, 5)) : false,
     ),
+  'brainstorm.summary': (args, context) =>
+    PROMPTS.brainstorm.summary(arg(args, 0), historyArg(args, 1), context.provider),
   'label.brainstorm.round': (args, context) =>
     translate('workflowRole.brainstorm.round', context, { round: numberArg(args, 0) }),
   'status.brainstorm.round': (args, context) => {

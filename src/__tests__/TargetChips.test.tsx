@@ -111,6 +111,8 @@ const defaultStates: Record<AIProvider, ProviderState> = {
   deepseek: { provider: 'deepseek', webview: 'none', dom: 'unknown', login: 'unknown', thinking: false, lastStatusAt: 1 },
   doubao: { provider: 'doubao', webview: 'none', dom: 'unknown', login: 'unknown', thinking: false, lastStatusAt: 1 },
   qwen: { provider: 'qwen', webview: 'none', dom: 'unknown', login: 'unknown', thinking: false, lastStatusAt: 1 },
+  wenxin: { provider: 'wenxin', webview: 'none', dom: 'unknown', login: 'unknown', thinking: false, lastStatusAt: 1 },
+  mistral: { provider: 'mistral', webview: 'none', dom: 'unknown', login: 'unknown', thinking: false, lastStatusAt: 1 },
   chatgpt: {
     provider: 'chatgpt',
     webview: 'loaded',
