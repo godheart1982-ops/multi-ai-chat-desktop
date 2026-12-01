@@ -20,6 +20,7 @@ const LEGACY_MODE_ROLES: ModeRoleAssignments = {
   consult: { first: 'chatgpt', second: 'gemini', reviewer: 'claude', summary: 'gemini' },
   coding: { planner: 'gemini', reviewer: 'chatgpt', coder: 'claude', tester: 'chatgpt' },
   roundtable: { first: 'claude', second: 'gemini', third: 'chatgpt', fourth: 'claude' },
+  brainstorm: { first: 'claude', second: 'gemini', third: 'chatgpt', fourth: 'claude' },
 };
 
 describe('normalizeModeRoleAssignments', () => {
@@ -80,9 +81,13 @@ describe('defaultRolesForPreset with custom assignments', () => {
     expect(defaultRolesForPreset('debate', undefined, custom)).toMatchObject({ pro: 'gemini', con: 'claude' });
   });
 
-  it('brainstorm preset uses the roundtable assignment', () => {
-    const custom = assignModeRole(DEFAULT_MODE_ROLE_ASSIGNMENTS, 'roundtable', 'first', 'grok');
-    expect(defaultRolesForPreset('free', 'brainstorm', custom)).toMatchObject({ first: 'grok' });
+  it('brainstorm preset uses its own independent brainstorm assignment', () => {
+    const customRoundtable = assignModeRole(DEFAULT_MODE_ROLE_ASSIGNMENTS, 'roundtable', 'first', 'grok');
+    expect(defaultRolesForPreset('free', 'brainstorm', customRoundtable)).toMatchObject({
+      first: DEFAULT_MODE_ROLE_ASSIGNMENTS.brainstorm.first,
+    });
+    const customBrainstorm = assignModeRole(DEFAULT_MODE_ROLE_ASSIGNMENTS, 'brainstorm', 'first', 'grok');
+    expect(defaultRolesForPreset('free', 'brainstorm', customBrainstorm)).toMatchObject({ first: 'grok' });
   });
 
   it('supports configurable consult initial responders (2-4) and optional reviewer', () => {

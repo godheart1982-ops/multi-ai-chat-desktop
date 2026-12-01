@@ -1,5 +1,11 @@
 import type { AIProvider } from '../../shared/types';
-import { ALL_AI_PROVIDERS, DEFAULT_FREE_TARGET_PROVIDERS, MIN_ACTIVE_PROVIDERS } from '../../shared/constants';
+import {
+  ALL_AI_PROVIDERS,
+  DEFAULT_FREE_TARGET_PROVIDERS,
+  DEFAULT_ROUNDTABLE_ROUNDS,
+  MIN_ACTIVE_PROVIDERS,
+  type RoundtableRoundCount,
+} from '../../shared/constants';
 import { DEFAULT_COLUMN_WIDTHS, type ColumnWidths, clampColumnWidths } from './dockLayout';
 import { DEFAULT_FOCUS_PANE_WIDTH, clampFocusPaneWidth } from './focusLayout';
 import {
@@ -34,6 +40,7 @@ export interface AppSettings {
   columnWidths: ColumnWidths;
   slotAssignment: SlotAssignment;
   modeRoles: ModeRoleAssignments;
+  roundtableRounds: RoundtableRoundCount;
   activeProviders: AIProvider[];
   openProviders: AIProvider[];
   adapterBaseUrl: string;
@@ -80,6 +87,7 @@ export function defaultSettings(): AppSettings {
     columnWidths: { ...DEFAULT_COLUMN_WIDTHS },
     slotAssignment: { ...DEFAULT_SLOT_ASSIGNMENT },
     modeRoles: normalizeModeRoleAssignments(undefined),
+    roundtableRounds: DEFAULT_ROUNDTABLE_ROUNDS,
     activeProviders: [...DEFAULT_FREE_TARGET_PROVIDERS],
     openProviders: [],
     adapterBaseUrl: '',
@@ -103,6 +111,10 @@ function providerList(value: unknown): AIProvider[] {
 
 function snapshotRedactionTier(value: unknown, fallback: SnapshotRedactionTier): SnapshotRedactionTier {
   return isSnapshotRedactionTier(value) ? value : fallback;
+}
+
+function roundtableRoundsValue(value: unknown): RoundtableRoundCount {
+  return value === 2 || value === 3 || value === 4 || value === 5 ? value : DEFAULT_ROUNDTABLE_ROUNDS;
 }
 
 function theme(value: unknown, fallback: AppSettings['theme']): AppSettings['theme'] {
@@ -179,6 +191,7 @@ export function normalizeSettings(value: unknown): AppSettings {
     columnWidths: normalizedColumnWidths,
     slotAssignment: normalizeSlotAssignment(input.slotAssignment, defaults.slotAssignment),
     modeRoles: keepModeRolesWithinProviders(normalizedModeRoles, activeProviders),
+    roundtableRounds: roundtableRoundsValue(input.roundtableRounds),
     activeProviders,
     openProviders: Array.from(new Set(providerList(input.openProviders))).filter((provider) => activeProviders.includes(provider)),
     adapterBaseUrl: stringValue(input.adapterBaseUrl, defaults.adapterBaseUrl),

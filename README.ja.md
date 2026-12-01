@@ -2,13 +2,13 @@
 
 [简体中文](./README.md) · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · **日本語** · [Deutsch](./README.de.md)
 
-一度質問するだけで、ログイン済みの4つのAI Webセッションが回答を出し、互いにレビューしながら結果を磨きます。**設定でChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包から任意の4つを選べます。** Multi-AI Chat Desktopは、Tauri 2製のマルチAIワークフローハブです。
+一度質問するだけで、ログイン済みの複数のAI Webセッションが回答を出し、互いにレビューしながら結果を磨きます。**設定でChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包、千問から1〜9件を自由に選べます。** Multi-AI Chat Desktopは、Tauri 2製のマルチAIワークフローハブです。
 
 [**公式サイトを見る →**](https://ted-h-com.github.io/multi-ai-chat-desktop/?lang=ja) · [v1.9.8をダウンロード](https://github.com/TED-H-com/multi-ai-chat-desktop/releases/tag/v1.9.8) · [すべてのリリース](https://github.com/TED-H-com/multi-ai-chat-desktop/releases) · MIT · APIキー不要 · アナリティクスなし
 
 > このアプリは、普段利用しているプロバイダーのWebページを自動操作します。プロバイダー側のUI変更でアダプターが一時的に動かなくなる場合があり、自動操作には各サービスの利用規約が適用されることがあります。利用権限のあるアカウントとコンテンツだけを使用してください。ログイン、契約、年齢、利用上限、セキュリティ確認を回避する機能はありません。
 
-> このフォークには、Kimi・DeepSeek・豆包のWeb版、8つのうち4つのAI選択、設定可能なマルチソース相談（2〜4件の並列初期回答・レビュー切替）、簡体字中国語、および互換性修正が含まれます。詳細は[このフォークの更新内容（英語）](./README.en.md#recent-changes-in-this-fork)を参照してください。下記のv1.9.8インストーラーは上流のリリースです。
+> このフォークには、Kimi・DeepSeek・豆包・千問のWeb版、1〜9件の自由なAI選択、設定可能なマルチソース相談（2〜4件の並列初期回答・レビュー切替）、簡体字中国語、および互換性修正が含まれます。詳細は[このフォークの更新内容（英語）](./README.en.md#recent-changes-in-this-fork)を参照してください。下記のv1.9.8インストーラーは上流のリリースです。
 
 ## まずインストール
 

@@ -1,7 +1,8 @@
+import type { CapturedDiagram } from '../shared/diagrams';
 import type { AIProvider, BridgeMessage } from '../shared/types';
 import { isProviderChallengeActive } from './challenge';
 import { buildReportDigest, type ReportElement } from './reportDigest';
-import { finalResponseText, serializeResponseText } from './responseSerializer';
+import { finalResponseText, serializeResponse } from './responseSerializer';
 
 type InputStrategyName = 'default' | 'prosemirror-paste' | 'quill-angular';
 type SendStrategy = 'click' | 'enter';
@@ -96,6 +97,8 @@ const USER_MESSAGE_ANCESTOR_SELECTOR = [
   '[data-user-message-bubble]',
   '[data-content-search-unit-key$=":user"]',
   '[data-chatgpt-search-unit-key$=":user"]',
+  '.chat-question-card-wrap',
+  '.message-card-wrap.question',
 ].join(', ');
 
 // A finished ChatGPT turn grows a copy control, without needing hover. The stop button is removed
@@ -174,6 +177,8 @@ const CHATGPT_STRONG_STOP_SELECTORS = [
   'button[aria-label="Stop generating"]',
   'button[aria-label="Stop streaming"]',
   'button[aria-label="Stop"]',
+  'button[aria-label^="Stop"]',
+  'button[aria-label^="停止"]',
 ];
 
 // Fail closed after the shipped 10-minute inactivity window if the positive completion signal
@@ -193,6 +198,7 @@ interface ChatGptTerminalGateState {
 interface ResponseCandidate {
   element: Element;
   text: string;
+  diagrams: CapturedDiagram[];
 }
 
 export function isLikelyPromptEcho(responseText: string, promptText: string): boolean {
@@ -295,10 +301,15 @@ class InactiveSendOperationError extends Error {
   let activeSendOperation: number | undefined;
   let draftStaging = false;
   let lastResponseText = '';
+  let lastResponseDiagrams: CapturedDiagram[] = [];
   let lastCompletionActivityAt = 0;
   let lastGrokThinking: boolean | undefined;
   let pendingPromptText = '';
   let matchingChatGptUserTurnBaseline = 0;
+  let chatGptPreSendAllUserTurnCount = 0;
+  let chatGptPreSendArticleCount = 0;
+  let preFillAttachmentBaseline = 0;
+  let stagedAsAttachment = false;
   let activeChatGptUserTurnAnchor: Element | null = null;
   let chatGptPreSendUserTurns: Element[] = [];
   // True after this wait has adopted a post-baseline user turn, even if that node later detaches.
@@ -663,7 +674,8 @@ class InactiveSendOperationError extends Error {
     if (
       (activeAdapter.provider === 'kimi' ||
         activeAdapter.provider === 'deepseek' ||
-        activeAdapter.provider === 'doubao') &&
+        activeAdapter.provider === 'doubao' ||
+        activeAdapter.provider === 'qwen') &&
       hasDetector(activeAdapter.loggedOutDetectors)
     ) {
       reportStatus();
@@ -672,7 +684,9 @@ class InactiveSendOperationError extends Error {
           ? 'Kimi'
           : activeAdapter.provider === 'deepseek'
             ? 'DeepSeek'
-            : '豆包';
+            : activeAdapter.provider === 'doubao'
+              ? '豆包'
+              : '千问';
       if (challengeErrorAsDone) {
         doneWithError(`${loginRequiredLabel} login is required`, activeAdapter.provider, sendOperation);
       }
@@ -709,10 +723,19 @@ class InactiveSendOperationError extends Error {
     activeResponseGeneration = responseGeneration;
     waitingForResponse = true;
     lastResponseText = '';
+    lastResponseDiagrams = [];
     lastCompletionActivityAt = Date.now();
     pendingPromptText = text;
     chatGptPreSendUserTurns = matchingChatGptUserTurns(activeAdapter, text);
     matchingChatGptUserTurnBaseline = chatGptPreSendUserTurns.length;
+    chatGptPreSendAllUserTurnCount =
+      activeAdapter.provider === 'chatgpt'
+        ? document.querySelectorAll(CHATGPT_USER_MESSAGE_SELECTOR).length
+        : 0;
+    chatGptPreSendArticleCount =
+      activeAdapter.provider === 'chatgpt'
+        ? document.querySelectorAll('article, [data-testid^="conversation-turn-"]').length
+        : 0;
     activeChatGptUserTurnAnchor = null;
     chatGptUserTurnAnchorLatched = false;
     chatGptResponseGenerationObserved = false;
@@ -744,10 +767,13 @@ class InactiveSendOperationError extends Error {
       const fillStartedAt = Date.now();
       await syncFillTitleTurn();
       assertCanMutate();
+      preFillAttachmentBaseline = countComposerAttachments(input);
+      stagedAsAttachment = false;
       await inputStrategies[activeAdapter.inputStrategy](input, text, assertCanMutate);
       emitComposerFill('done', fillChars, Math.max(0, Date.now() - fillStartedAt));
       assertCanMutate();
-      assertInputLanded(input, text, activeAdapter.inputStrategy);
+      stagedAsAttachment = countComposerAttachments(input) > preFillAttachmentBaseline;
+      assertInputLanded(input, text, activeAdapter.inputStrategy, stagedAsAttachment);
     } catch (error) {
       if (error instanceof ChallengeActiveError) {
         if (!challengeErrorAsDone) cancelResponseWait();
@@ -824,8 +850,14 @@ class InactiveSendOperationError extends Error {
       return;
     }
     const inputText = getInputText(currentInput).trim();
-    if (!inputText) {
+    const hasPendingAttachment =
+      stagedAsAttachment && countComposerAttachments(currentInput) > preFillAttachmentBaseline;
+    if (!inputText && !hasPendingAttachment) {
       if (adapter.provider === 'chatgpt') {
+        if (stagedAsAttachment && firstAttempt.ok) {
+          chatGptResponseGenerationObserved = true;
+          return;
+        }
         doneWithError(
           'chatgpt send could not be confirmed; composer cleared before a matching user turn appeared',
           originalAdapter.provider,
@@ -835,7 +867,11 @@ class InactiveSendOperationError extends Error {
       return;
     }
 
-    if (adapter.provider === 'chatgpt' && !composerTextMatches(currentInput, pendingPromptText)) {
+    if (
+      adapter.provider === 'chatgpt' &&
+      !hasPendingAttachment &&
+      !composerTextMatches(currentInput, pendingPromptText)
+    ) {
       doneWithError(
         'chatgpt send could not be confirmed; composer changed before a matching user turn appeared',
         originalAdapter.provider,
@@ -1096,6 +1132,9 @@ class InactiveSendOperationError extends Error {
     }
     if (!allowComposerRestore && sendStarted(activeAdapter)) return liveInput;
     if (composerTextMatches(liveInput, pendingPromptText)) return liveInput;
+    if (stagedAsAttachment && countComposerAttachments(liveInput) > preFillAttachmentBaseline) {
+      return liveInput;
+    }
     if (getInputText(liveInput).trim()) {
       doneWithError(`${provider} composer changed before send`, provider, sendOperation);
       return null;
@@ -1118,7 +1157,8 @@ class InactiveSendOperationError extends Error {
       await inputStrategies[activeAdapter.inputStrategy](liveInput, pendingPromptText, assertCanMutate);
       emitComposerFill('done', fillChars, Math.max(0, Date.now() - fillStartedAt));
       assertCanMutate();
-      assertInputLanded(liveInput, pendingPromptText, activeAdapter.inputStrategy);
+      stagedAsAttachment = countComposerAttachments(liveInput) > preFillAttachmentBaseline;
+      assertInputLanded(liveInput, pendingPromptText, activeAdapter.inputStrategy, stagedAsAttachment);
       logEngine(`${provider} send path: restored prompt into remounted composer`);
       return liveInput;
     } catch (error) {
@@ -1132,7 +1172,7 @@ class InactiveSendOperationError extends Error {
     }
   }
 
-  function defaultInjectInput(input: Element, text: string, assertCanMutate: ChallengeMutationGuard) {
+  async function defaultInjectInput(input: Element, text: string, assertCanMutate: ChallengeMutationGuard) {
     const el = input as HTMLElement;
     assertCanMutate();
     tryFocus(el, 'default input');
@@ -1150,14 +1190,49 @@ class InactiveSendOperationError extends Error {
       assertCanMutate();
     } else {
       assertCanMutate();
-      try {
+      const selectAllInEditor = () => {
         const sel = window.getSelection();
         if (!sel) throw new InputInjectionError('selection unavailable');
         const range = document.createRange();
         range.selectNodeContents(el);
         sel.removeAllRanges();
         sel.addRange(range);
+        if (typeof document.execCommand === 'function') {
+          try {
+            document.execCommand('selectAll', false);
+          } catch {
+            // Fall back to the DOM range selection above.
+          }
+        }
+      };
+      try {
+        selectAllInEditor();
+        if (getInputText(el).trim() && typeof document.execCommand === 'function') {
+          // Lexical/contenteditable editors sync internal selection asynchronously on selectionchange.
+          document.dispatchEvent(new Event('selectionchange'));
+          await Promise.resolve();
+          assertCanMutate();
+          document.execCommand('delete', false);
+          await Promise.resolve();
+          assertCanMutate();
+          if (getInputText(el).trim()) {
+            selectAllInEditor();
+            document.dispatchEvent(new Event('selectionchange'));
+            await Promise.resolve();
+            assertCanMutate();
+            el.dispatchEvent(
+              new InputEvent('beforeinput', {
+                bubbles: true,
+                cancelable: true,
+                inputType: 'deleteContentBackward',
+              }),
+            );
+            await Promise.resolve();
+            assertCanMutate();
+          }
+        }
       } catch (error) {
+        if (error instanceof ChallengeActiveError) throw error;
         logEngine(`default input selection guard fell back to execCommand: ${errorMessage(error)}`);
       }
       assertCanMutate();
@@ -1189,6 +1264,7 @@ class InactiveSendOperationError extends Error {
       return;
     }
 
+    const baselineAttachments = countComposerAttachments(editor);
     try {
       tryFocus(editor, 'prosemirror paste');
       assertCanMutate();
@@ -1217,6 +1293,12 @@ class InactiveSendOperationError extends Error {
     }
 
     assertCanMutate();
+    // Long pastes on ChatGPT/Kimi/Claude may be converted natively into a TXT/document
+    // attachment chip while leaving the text editor empty. Treat that as landed and do not
+    // duplicate the prompt into the text editor via fallbacks.
+    if (countComposerAttachments(editor) > baselineAttachments) {
+      return;
+    }
     if (!composerTextMatches(editor, text)) {
       try {
         tryFocus(editor, 'prosemirror insertText fallback');
@@ -1231,7 +1313,7 @@ class InactiveSendOperationError extends Error {
         const inserted = execInsertText(text);
         assertCanMutate();
         if (inserted) {
-          editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+          editor.dispatchEvent(new Event('input', { bubbles: true }));
           assertCanMutate();
           await Promise.resolve();
           assertCanMutate();
@@ -1292,7 +1374,9 @@ class InactiveSendOperationError extends Error {
   }
 
   function getLatestResponseText(): string | null {
-    return getLatestResponseCandidate()?.text ?? null;
+    const candidate = getLatestResponseCandidate();
+    if (candidate) lastResponseDiagrams = candidate.diagrams;
+    return candidate?.text ?? null;
   }
 
   const PROVIDER_PLACEHOLDER_LABELS: Record<AIProvider, readonly string[]> = {
@@ -1304,6 +1388,7 @@ class InactiveSendOperationError extends Error {
     kimi: ['kimi'],
     deepseek: ['deepseek'],
     doubao: ['豆包', 'doubao'],
+    qwen: ['千问', 'qwen'],
   };
   const NO_RESPONSE_IDLE_TIMEOUT_MS = 90_000;
 
@@ -1318,18 +1403,46 @@ class InactiveSendOperationError extends Error {
     const chatGptAnchor = adapter.provider === 'chatgpt' ? refreshChatGptUserTurnAnchor(adapter) : null;
     // A missing anchor used to hard-stop ChatGPT reads. After generation has been seen, fall
     // through to the baseline filters below instead of staying silent.
-    if (adapter.provider === 'chatgpt' && !chatGptAnchor && !chatGptMayReadResponseWithoutAnchor()) return null;
+    if (adapter.provider === 'chatgpt' && !chatGptAnchor && !chatGptMayReadResponseWithoutAnchor()) {
+      // If we staged a pasted document attachment and it has already been consumed from the
+      // composer, a brand-new assistant response node beyond the pre-send baseline confirms send.
+      if (stagedAsAttachment && waitingForResponse) {
+        const currentInput = queryInput(adapter);
+        const attachmentStillInComposer =
+          currentInput !== null && countComposerAttachments(currentInput) > preFillAttachmentBaseline;
+        if (!attachmentStillInComposer) {
+          const freshResponses = Array.from(document.querySelectorAll(adapter.responseSelectors.join(', ')));
+          const hasFreshAssistantReply = freshResponses.some(
+            (el) =>
+              !responseBaselineEls.has(el) &&
+              !isUserMessageElement(el) &&
+              Boolean(extractResponseText(el)),
+          );
+          if (hasFreshAssistantReply) {
+            chatGptResponseGenerationObserved = true;
+          }
+        }
+      }
+      if (!chatGptMayReadResponseWithoutAnchor()) return null;
+    }
     const responseEls = Array.from(document.querySelectorAll(adapter.responseSelectors.join(', ')));
     if (responseEls.length === 0) return null;
     for (let index = responseEls.length - 1; index >= 0; index -= 1) {
       const response = responseEls[index];
-      if (chatGptAnchor && !elementFollows(chatGptAnchor, response)) continue;
+      if (
+        chatGptAnchor &&
+        !elementFollows(chatGptAnchor, response) &&
+        !elementContains(chatGptAnchor, response)
+      ) {
+        continue;
+      }
       if (!chatGptAnchor && waitingForResponse && responseBaselineEls.has(response)) continue;
       if (isUserMessageElement(response)) continue;
-      const text = extractResponseText(response);
+      const content = extractResponseContent(response);
+      const text = content?.text ?? '';
       if (!chatGptAnchor && waitingForResponse && text && !responseTextIsBeyondBaseline(text, responseEls)) continue;
       if (text && !isLikelyPromptEcho(text, pendingPromptText) && !isProviderPlaceholderOnlyText(adapter.provider, text)) {
-        return { element: response, text };
+        return { element: response, text, diagrams: content?.diagrams ?? [] };
       }
     }
     return null;
@@ -1346,15 +1459,22 @@ class InactiveSendOperationError extends Error {
   }
 
   function extractResponseText(response: Element): string | null {
-    const text = serializeResponseText(response);
-    if (text) return text;
+    return extractResponseContent(response)?.text ?? null;
+  }
+
+  function extractResponseContent(response: Element): { text: string; diagrams: CapturedDiagram[] } | null {
+    const serialized = serializeResponse(response);
+    if (serialized.text) return serialized;
     const responseTag = typeof response.tagName === 'string' ? response.tagName.toUpperCase() : '';
     const asset = ['IMG', 'CANVAS', 'VIDEO'].includes(responseTag)
       ? response
       : response.querySelector?.('img, canvas, video') ?? null;
-    if (!asset) return null;
+    if (!asset) return serialized.diagrams.length > 0 ? serialized : null;
     const alt = asset instanceof HTMLImageElement ? asset.alt.trim() : '';
-    return alt ? `[Image generated: ${alt}]` : '[Image generated]';
+    return {
+      text: alt ? `[Image generated: ${alt}]` : '[Image generated]',
+      diagrams: serialized.diagrams,
+    };
   }
 
   function loadedGeneratedMedia(response: Element): Element | null {
@@ -1840,7 +1960,10 @@ class InactiveSendOperationError extends Error {
     // Must re-read before cancelResponseWait(): getLatestResponseText filters the send-time
     // baseline through waitingForResponse and responseBaselineEls, so after the reset it would
     // return a message that already existed before the send.
-    const payload = finalResponseText(lastResponseText, getLatestResponseText());
+    const latestResponse = getLatestResponseCandidate();
+    if (latestResponse) lastResponseDiagrams = latestResponse.diagrams;
+    const text = finalResponseText(lastResponseText, latestResponse?.text ?? null);
+    const payload = lastResponseDiagrams.length > 0 ? { text, diagrams: lastResponseDiagrams } : text;
     const sendOperation = activeSendOperation;
     cancelResponseWait();
     bridge.emit({ v: 1, action: 'RESPONSE_DONE', provider: adapter.provider, payload });
@@ -1854,6 +1977,10 @@ class InactiveSendOperationError extends Error {
     responseBaselineTextCounts.clear();
     pendingPromptText = '';
     matchingChatGptUserTurnBaseline = 0;
+    chatGptPreSendAllUserTurnCount = 0;
+    chatGptPreSendArticleCount = 0;
+    preFillAttachmentBaseline = 0;
+    stagedAsAttachment = false;
     activeChatGptUserTurnAnchor = null;
     chatGptPreSendUserTurns = [];
     chatGptUserTurnAnchorLatched = false;
@@ -1999,11 +2126,83 @@ class InactiveSendOperationError extends Error {
     return input.textContent ?? '';
   }
 
-  function assertInputLanded(input: Element, text: string, strategy: InputStrategyName) {
+  const COMPOSER_ATTACHMENT_SELECTORS = [
+    '[data-testid*="attachment"]',
+    '[data-testid*="file-tile"]',
+    '[data-testid*="pasted"]',
+    '.attachment-list > *',
+    '.file-item',
+    '.upload-file-item',
+    '[class*="attachment-item"]',
+    '[class*="file-card"]',
+    '[class*="pasted-text"]',
+  ].join(', ');
+
+  function countComposerAttachments(input: Element | null): number {
+    if (!input) return 0;
+    const container =
+      input.closest('form, .chat-editor, #chat-box, [data-testid="chat-input"]') ??
+      input.parentElement?.parentElement ??
+      input.parentElement;
+    if (!container) return 0;
+    const matched = new Set<Element>();
+    try {
+      for (const node of Array.from(container.querySelectorAll(COMPOSER_ATTACHMENT_SELECTORS))) {
+        if (node !== input && !input.contains(node)) matched.add(node);
+      }
+    } catch {
+      // Ignore selector errors in minimal DOM shims.
+    }
+    // Also detect generic TXT/document attachment chips rendered inside the composer (e.g. Kimi "TXT 6.85 KB", ChatGPT "粘贴的文本").
+    try {
+      for (const el of Array.from(container.querySelectorAll('div, span, button'))) {
+        if (el === input || input.contains(el) || el.contains(input)) continue;
+        const label = (el.textContent ?? '').trim();
+        if (label.length > 0 && label.length <= 120) {
+          if (
+            /\bTXT\b\s*\d+(\.\d+)?\s*(B|KB|MB)\b/i.test(label) ||
+            /粘贴的文本|貼上的文字|Pasted\s+text|在文本框中显示|在文字框中顯示|Show\s+in\s+text\s*box|テキストボックスに表示|Im\s+Textfeld\s+anzeigen/i.test(
+              label,
+            )
+          ) {
+            matched.add(el);
+          }
+        }
+      }
+    } catch {
+      // Ignore query errors in minimal DOM shims.
+    }
+    return matched.size;
+  }
+
+  function hasAttachmentChipInTurn(turn: Element): boolean {
+    const text = (turn.textContent ?? '').trim();
+    if (/粘贴的文本|貼上的文字|Pasted\s+text|\bTXT\b\s*\d+(\.\d+)?\s*(B|KB|MB)\b/i.test(text)) {
+      return true;
+    }
+    try {
+      return turn.querySelector('[data-testid*="attachment"], [data-testid*="file"], [class*="attachment"]') !== null;
+    } catch {
+      return false;
+    }
+  }
+
+  function assertInputLanded(
+    input: Element,
+    text: string,
+    strategy: InputStrategyName,
+    landedAsAttachment = false,
+  ) {
     if (!text.trim()) return;
+    if (landedAsAttachment) return;
     if (composerTextMatches(input, text)) return;
-    if (!getInputText(input).trim()) throw new InputInjectionError(`${strategy} left editor empty after injection`);
-    throw new InputInjectionError(`${strategy} produced mismatched editor text after injection`);
+    const actual = getInputText(input);
+    if (!actual.trim()) throw new InputInjectionError(`${strategy} left editor empty after injection`);
+    const expectedLen = compactVisibleText(text).length;
+    const actualLen = compactVisibleText(actual).length;
+    throw new InputInjectionError(
+      `${strategy} produced mismatched editor text after injection (expected=${expectedLen}, actual=${actualLen})`,
+    );
   }
 
   function composerTextMatches(input: Element, expected: string): boolean {
@@ -2011,7 +2210,7 @@ class InactiveSendOperationError extends Error {
   }
 
   function compactVisibleText(value: string): string {
-    return value.normalize('NFKC').replace(/\s+/g, '');
+    return value.normalize('NFKC').replace(/[\s\u200B-\u200D\uFEFF]+/g, '');
   }
 
   function matchingChatGptUserTurns(activeAdapter: AdapterConfig, prompt: string): Element[] {
@@ -2043,7 +2242,11 @@ class InactiveSendOperationError extends Error {
       contentKey.length,
       promptKey.length,
     );
-    return contentKey.slice(0, prefixLength) === promptKey.slice(0, prefixLength);
+    if (contentKey.slice(0, prefixLength) === promptKey.slice(0, prefixLength)) return true;
+    // When ChatGPT prepends a pasted-document chip ("粘贴的文本 (1)... 文档") inside the user
+    // turn before the collapsed message body, the prompt prefix appears after the chip label.
+    const innerPrefixLength = Math.min(80, prefixLength);
+    return innerPrefixLength >= 40 && contentKey.includes(promptKey.slice(0, innerPrefixLength));
   }
 
   function refreshChatGptUserTurnAnchor(activeAdapter: AdapterConfig): Element | null {
@@ -2058,6 +2261,36 @@ class InactiveSendOperationError extends Error {
       activeChatGptUserTurnAnchor = matchingTurns[matchingTurns.length - 1] ?? null;
       if (activeChatGptUserTurnAnchor) chatGptUserTurnAnchorLatched = true;
       return activeChatGptUserTurnAnchor;
+    }
+    // When ChatGPT converts an entire long prompt into a pasted document attachment, the new
+    // user turn may only display the attachment chip without inline prompt text (and may mount
+    // as a conversation-turn article without a text user-message bubble).
+    if (stagedAsAttachment || pendingPromptText.length >= CHATGPT_COLLAPSED_PROMPT_MIN_SOURCE_CHARS) {
+      const allTurns = Array.from(document.querySelectorAll(CHATGPT_USER_MESSAGE_SELECTOR)).filter((turn) =>
+        elementIsInDocument(turn),
+      );
+      if (allTurns.length > chatGptPreSendAllUserTurnCount) {
+        const latestTurn = allTurns[allTurns.length - 1];
+        if (latestTurn && (stagedAsAttachment || hasAttachmentChipInTurn(latestTurn))) {
+          activeChatGptUserTurnAnchor = latestTurn;
+          chatGptUserTurnAnchorLatched = true;
+          return activeChatGptUserTurnAnchor;
+        }
+      }
+      if (stagedAsAttachment) {
+        const allArticles = Array.from(
+          document.querySelectorAll('article, [data-testid^="conversation-turn-"]'),
+        ).filter((node) => elementIsInDocument(node));
+        if (allArticles.length > chatGptPreSendArticleCount) {
+          const firstNewArticle = allArticles[chatGptPreSendArticleCount];
+          if (firstNewArticle) {
+            chatGptResponseGenerationObserved = true;
+            activeChatGptUserTurnAnchor = firstNewArticle;
+            chatGptUserTurnAnchorLatched = true;
+            return activeChatGptUserTurnAnchor;
+          }
+        }
+      }
     }
     if (activeChatGptUserTurnAnchor) return activeChatGptUserTurnAnchor;
     // The latched bubble is gone and the live match count did not clear the pre-send baseline
@@ -2163,7 +2396,7 @@ class InactiveSendOperationError extends Error {
       if (getLatestResponseCandidate()) return true;
       // Recheck native activity after async composer and button lookups too.
       // A lagging draft or user bubble must not trigger another send or a false failure.
-      if (chatGptHasStrongActivity()) {
+      if (chatGptHasStrongActivity() || isThinking()) {
         logEngine('chatgpt send verification: native generation is visible');
         return true;
       }

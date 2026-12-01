@@ -585,7 +585,8 @@ mod tests {
                     "meta": "chip",
                     "kimi": "chip",
                     "deepseek": "chip",
-                    "doubao": "chip"
+                    "doubao": "chip",
+                    "qwen": "chip"
                 }
             })
         );
@@ -616,7 +617,8 @@ mod tests {
                     "meta": "chip",
                     "kimi": "chip",
                     "deepseek": "chip",
-                    "doubao": "chip"
+                    "doubao": "chip",
+                    "qwen": "chip"
                 }
             })
         );
@@ -648,7 +650,8 @@ mod tests {
                     "meta": "chip",
                     "kimi": "chip",
                     "deepseek": "chip",
-                    "doubao": "chip"
+                    "doubao": "chip",
+                    "qwen": "chip"
                 }
             })
         );

@@ -6,19 +6,77 @@ import process from 'node:process';
 
 const DEFAULT_INPUT = path.join('src-tauri', 'target', 'release');
 const DEFAULT_OUT_DIR = path.join('dist', 'portable');
-const README_PORTABLE = `Multi-AI Chat Desktop portable build
+const README_PORTABLE = `Multi-AI Chat Desktop 便携版使用说明
+========================================
 
-Unzip this folder and run the .exe directly.
+欢迎使用 Multi-AI Chat Desktop！
+本程序为免安装便携版，无需 API Key，直接复用你在网页端已登录的 AI 账号，支持多家 AI 并行问答与多角色协作工作流。
 
-Requirements:
-- Windows 10/11.
-- Microsoft Edge WebView2 Evergreen Runtime must be installed. Download it from:
-  https://developer.microsoft.com/microsoft-edge/webview2/
+支持 9 家 AI（可在设置中自由启用 1～9 家）：
+ChatGPT、Claude、Gemini、Grok、Meta AI、Kimi、DeepSeek、豆包、千问
 
-Portable notes:
-- Keep the PORTABLE marker file next to the .exe.
-- Portable mode hides the in-app update controls. Download newer releases manually from:
+
+一、快速开始
+----------------------------------------
+1. 将本压缩包完整解压到任意文件夹（不要直接在压缩包内双击运行）。
+2. 双击运行 multi-ai-chat-desktop.exe。
+   - 若 Windows 弹出 SmartScreen 未知发布者提示，点击「更多信息 -> 仍要运行」。
+   - 需要系统已安装 Microsoft Edge WebView2（Windows 10/11 通常已自带；若缺失可前往 https://developer.microsoft.com/microsoft-edge/webview2/ 下载）。
+3. 点击右上角「设置 -> 启用的 AI」，自由勾选 1～9 家你想用的 AI。
+4. 在左侧「AI 连接」区域依次点击各家卡片，在内置网页中登录对应账号。
+5. 状态变为绿色「就绪」后，即可开始提问。
+
+
+二、便携版与升级说明
+----------------------------------------
+- 请保留与 .exe 同级的 PORTABLE 标记文件（用于隐藏便携版不支持的应用内安装器更新按钮）。
+- 你的登录状态（Cookie）、设置与本地对话记录保存在本机 Windows 用户数据目录中。
+- 后续升级时，直接下载新版便携包解压覆盖旧文件夹即可，所有 AI 的登录状态与设置都会自动保留。
+- 本分支最新版下载：
+  https://github.com/godheart1982-ops/multi-ai-chat-desktop/releases
+- 上游项目发布页参考：
   https://github.com/TED-H-com/multi-ai-chat-desktop/releases/latest
+
+
+三、6 种工作流模式速查
+----------------------------------------
+可在「设置 -> 工作流角色」中自由调整席位数与每席对应的 AI：
+
+1. 自由模式（1～9 家并行）
+   选中的 AI 同时独立作答，适合快速比对答案与日常提问。
+
+2. 多方咨询（2～4 位并行初答 -> 可选审查 -> 最终总结）
+   多位 AI 同时先答 -> 可选审查员核对差异与纠错 -> 总结席提炼共识并给出最终完整答案。
+
+3. 四方辩论（4～6 席：正方 -> 反方 -> 可选正/反方二辩 -> 裁判 -> 总结）
+   正反方对抗立论与反驳 -> 裁判中立梳理逻辑强弱与真假分歧 -> 总结席给出最终裁决。
+
+4. 编程模式（4～6 席，8～10 步研发闭环）
+   架构规划 -> 规格审查 -> 初版编码 v1 -> 代码审查 -> (可选)安全/性能复审 -> 测试分析 -> (可选)边界/异常测试 -> 修订编码 v2 -> 需求验收 -> 最终交付。
+
+5. 圆桌辩论（2～6 席 x 2～5 轮 + 可选最终总结席）
+   按「辩证螺旋」多轮深度交锋，日常推荐 3 轮 + 最终总结（重磅复杂议题可用 5 轮）：
+   - 2 轮：开场立论 -> 真理浮现
+   - 3 轮：开场立论 -> 交叉质疑 -> 真理浮现
+   - 4 轮：开场立论 -> 交叉质疑 -> 攻防深化 -> 真理浮现
+   - 5 轮：开场立论 -> 交叉质疑 -> 攻防深化 -> 核心收敛 -> 真理浮现
+   - 最终总结席（可选，推荐选未参与前几轮辩论的场外 AI）：输出共识、分歧权衡、落地方案与风险提示。
+
+6. 头脑风暴（独立 2～6 席 x 12 轮，分 5 阶段）
+   - 第 1～2 轮：界定问题、人群与痛点
+   - 第 3～6 轮：数量冲刺、疯狂设想、跨界类比、反转假设
+   - 第 7～8 轮：杂交组合与原型具象化
+   - 第 9～10 轮：归类采收与平衡组合筛选
+   - 第 11～12 轮：可测试概念书与决策级最终方案
+
+
+四、实用提示与隐私
+----------------------------------------
+- 新建对话会自动保持当前所选模式（不再跳回自由分发）。
+- 长文本讨论或总结在 ChatGPT / Kimi 等平台会自动以原生文档附件方式发送，完整保留上下文。
+- 支持 Mermaid 流程图与 SVG 图表渲染，并可随 Markdown 一键导出。
+- 若遇到人机验证（如 Cloudflare）或登录过期，点击左侧对应 AI 卡片在内置网页内手动完成验证即可。
+- 纯本地运行，提问仅直接发送给对应 AI 官网，不经过任何第三方中转服务器。
 `;
 
 function parseArgs(argv) {

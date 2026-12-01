@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AI_PROVIDERS, DEFAULT_FREE_TARGET_PROVIDERS } from '../../shared/constants';
+import type { CapturedDiagram } from '../../shared/diagrams';
 import type { AIProvider, ProviderState } from '../../shared/types';
 import { resetProviderBootState } from '../bridge/pull';
 import { host } from '../host';
@@ -28,6 +29,7 @@ export function FocusPane({
   presentation,
   centerSurface,
   centerText,
+  centerDiagrams,
   centerTextFinal,
   userHidden,
   presentationHidden,
@@ -56,6 +58,7 @@ export function FocusPane({
   presentation: PresentationByProvider;
   centerSurface: CenterSurface;
   centerText?: string;
+  centerDiagrams?: readonly CapturedDiagram[];
   centerTextFinal: boolean;
   userHidden: ReadonlySet<AIProvider>;
   presentationHidden: ReadonlySet<AIProvider>;
@@ -147,6 +150,7 @@ export function FocusPane({
           state={states[centeredProvider]}
           centerSurface={centerSurface}
           centerText={centerText}
+          centerDiagrams={centerDiagrams}
           centerTextFinal={centerTextFinal}
           hiddenByUser={userHidden.has(centeredProvider)}
           hiddenByCenter={presentationHidden.has(centeredProvider)}
@@ -266,6 +270,7 @@ function FocusStage({
   state,
   centerSurface,
   centerText,
+  centerDiagrams,
   centerTextFinal,
   hiddenByUser,
   hiddenByCenter,
@@ -287,6 +292,7 @@ function FocusStage({
   state: ProviderState;
   centerSurface: CenterSurface;
   centerText?: string;
+  centerDiagrams?: readonly CapturedDiagram[];
   centerTextFinal: boolean;
   hiddenByUser: boolean;
   hiddenByCenter: boolean;
@@ -456,6 +462,7 @@ function FocusStage({
           provider={provider}
           thinking={state.thinking}
           centerText={centerText}
+          centerDiagrams={centerDiagrams}
           centerTextFinal={centerTextFinal}
           idleText={showLoginCta ? t('provider.signInPrompt') : state.dom === 'ready' ? t('provider.centerReady') : t('provider.checking')}
         />
@@ -473,12 +480,14 @@ export function TextCenterView({
   provider,
   thinking,
   centerText,
+  centerDiagrams,
   centerTextFinal,
   idleText,
 }: {
   provider?: AIProvider;
   thinking: boolean;
   centerText?: string;
+  centerDiagrams?: readonly CapturedDiagram[];
   centerTextFinal: boolean;
   idleText?: string;
 }) {
@@ -498,7 +507,7 @@ export function TextCenterView({
     return (
       <div className="flex-1 overflow-auto p-3 text-zinc-900 dark:text-zinc-100">
         <div className="text-sm">
-          <MarkdownText text={centerText} />
+          <MarkdownText text={centerText} diagrams={centerDiagrams} />
         </div>
       </div>
     );

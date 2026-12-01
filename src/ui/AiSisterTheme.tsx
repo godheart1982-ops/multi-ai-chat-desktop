@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { AI_PROVIDERS } from '../../shared/constants';
 import type { AIProvider } from '../../shared/types';
 import chatgptAvatarUrl from '../assets/themes/ai-sister/chatgpt.webp';
 import claudeAvatarUrl from '../assets/themes/ai-sister/claude.webp';
@@ -34,6 +35,7 @@ const PROVIDER_ACCENTS: Record<AIProvider, ProviderAccent> = {
   kimi: { solid: '#777bf5', shadow: 'rgba(119, 123, 245, 0.48)' },
   deepseek: { solid: '#4d6bfe', shadow: 'rgba(77, 107, 254, 0.48)' },
   doubao: { solid: '#3278ff', shadow: 'rgba(50, 120, 255, 0.48)' },
+  qwen: { solid: '#7c5cff', shadow: 'rgba(124, 92, 255, 0.48)' },
 };
 
 export type AiSisterAvatarSize = 'xs' | 'sm' | 'md' | 'lg';
@@ -64,7 +66,7 @@ export function AiSisterAvatar({
       style={style}
       aria-hidden="true"
     >
-      {avatarUrl ? <img src={avatarUrl} alt="" draggable={false} /> : <span aria-hidden="true">K</span>}
+      {avatarUrl ? <img src={avatarUrl} alt="" draggable={false} /> : <span aria-hidden="true">{Array.from(AI_PROVIDERS[provider].name)[0]}</span>}
     </span>
   );
 }

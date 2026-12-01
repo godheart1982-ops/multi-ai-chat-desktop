@@ -156,6 +156,23 @@ describe('workflow engine', () => {
     await expect(promise).resolves.toEqual({ response: 'real final', turn: 1 });
   });
 
+  it('forwards Mermaid source or SVG summaries but never SVG markup to the next AI', async () => {
+    const promise = waitForResponse('chatgpt', 76);
+    const text = '```mermaid\nflowchart LR\n  A --> B\n```\n\n[SVG diagram diagram-1: API · Database]';
+    publishBridgeMessage({
+      v: 1,
+      action: 'RESPONSE_DONE',
+      provider: 'chatgpt',
+      payload: {
+        text,
+        diagrams: [{ id: 'diagram-1', svg: '<svg><text>API</text></svg>', summary: 'API · Database' }],
+      },
+      transport: 'pull',
+    });
+
+    await expect(promise).resolves.toBe(text);
+  });
+
   it('registers the waiter before sending so a synchronous DONE from send resolves', async () => {
     vi.mocked(host.provider.send).mockImplementationOnce(async () => {
       publishBridgeMessage(done('claude', 'fast'));

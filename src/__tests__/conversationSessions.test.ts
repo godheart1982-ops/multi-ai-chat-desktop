@@ -127,7 +127,7 @@ describe('conversation sessions', () => {
     expect(normalizeConversationSessions({ sessions: [] })).toEqual([]);
   });
 
-  it('reuses and fully resets an already-empty conversation instead of creating a duplicate', () => {
+  it('reuses and resets an already-empty conversation while preserving its preset', () => {
     const existing = session('blank', 10, {
       title: 'Old blank draft',
       mode: 'free',
@@ -151,6 +151,7 @@ describe('conversation sessions', () => {
       createdAt: 10,
       updatedAt: 20,
       mode: 'free',
+      presetId: 'brainstorm',
       messages: [],
     });
   });
@@ -163,19 +164,43 @@ describe('conversation sessions', () => {
       sessions: [existing],
       activeSessionId: existing.id,
       messages,
-      mode: 'consult',
+      mode: 'roundtable',
       now: 20,
     });
 
     expect(result.sessions).toHaveLength(2);
-    expect(result.active).toMatchObject({ mode: 'free', messages: [] });
+    expect(result.active).toMatchObject({ mode: 'roundtable', messages: [] });
     expect(result.active.id).not.toBe(existing.id);
     expect(result.sessions.find((entry) => entry.id === existing.id)).toMatchObject({
       title: 'How should this be fixed?',
       updatedAt: 20,
-      mode: 'consult',
+      mode: 'roundtable',
       messages,
     });
+  });
+
+  it('persists captured diagram metadata and detects changes to it', () => {
+    const message = {
+      id: 'ai-1',
+      role: 'ai' as const,
+      content: '[SVG diagram diagram-1: API]',
+      diagrams: [{ id: 'diagram-1', svg: '<svg><text>API</text></svg>', summary: 'API' }],
+    };
+    const normalized = normalizeConversationSession({
+      id: 'diagrams',
+      mode: 'roundtable',
+      messages: [message],
+    });
+
+    expect(normalized?.messages[0].diagrams).toEqual(message.diagrams);
+    expect(normalized && sessionContentChanged(normalized, [message], 'roundtable')).toBe(false);
+    expect(
+      normalized && sessionContentChanged(
+        normalized,
+        [{ ...message, diagrams: [{ ...message.diagrams[0], summary: 'Database' }] }],
+        'roundtable',
+      ),
+    ).toBe(true);
   });
 
   it('persists the brainstorm preset only when it is backed by free mode', () => {

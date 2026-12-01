@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { finalResponseText, serializeResponseText } from '../../injected/responseSerializer';
+import { finalResponseText, serializeResponse, serializeResponseText } from '../../injected/responseSerializer';
 
 interface FakeNode {
   nodeType: number;
@@ -137,6 +137,45 @@ describe('serializeResponseText', () => {
     ]);
 
     expect(serialize(root)).toBe(`Run this:\n\n\`\`\`\n${code}\n\`\`\``);
+  });
+
+  it('keeps Mermaid source in the text without creating an SVG fallback', () => {
+    const source = 'flowchart LR\n  A[Start] --> B[Finish]';
+    const root = element('pre', [element('code', [text(source)], { class: 'language-mermaid' })]);
+
+    expect(serializeResponse(root as unknown as Element)).toEqual({
+      text: `\`\`\`mermaid\n${source}\n\`\`\``,
+      diagrams: [],
+    });
+  });
+
+  it('captures rendered SVG separately and forwards only its text summary', () => {
+    const svg = Object.assign(
+      element('svg', [
+        element('title', [text('Deployment flow')]),
+        element('text', [text('API')]),
+        element('text', [text('Database')]),
+      ]),
+      { outerHTML: '<svg><title>Deployment flow</title><text>API</text><text>Database</text></svg>' },
+    );
+    const result = serializeResponse(
+      element('div', [element('p', [text('Before')]), svg, element('p', [text('After')])]) as unknown as Element,
+    );
+
+    expect(result.text).toBe('Before\n\n[SVG diagram diagram-1: Deployment flow · API · Database]\n\nAfter');
+    expect(result.text).not.toContain('<svg');
+    expect(result.diagrams).toEqual([
+      {
+        id: 'diagram-1',
+        svg: '<svg><title>Deployment flow</title><text>API</text><text>Database</text></svg>',
+        summary: 'Deployment flow · API · Database',
+      },
+    ]);
+  });
+
+  it('ignores textless decorative SVG elements', () => {
+    const icon = Object.assign(element('svg', [element('path')]), { outerHTML: '<svg><path /></svg>' });
+    expect(serializeResponse(icon as unknown as Element)).toEqual({ text: '', diagrams: [] });
   });
 
   it('keeps rendered math instead of dropping the aria-hidden formula', () => {

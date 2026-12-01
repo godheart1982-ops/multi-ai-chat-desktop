@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AI_PROVIDERS, ALL_AI_PROVIDERS, MIN_ACTIVE_PROVIDERS } from '../../shared/constants';
+import { AI_PROVIDERS, ALL_AI_PROVIDERS, MIN_ACTIVE_PROVIDERS, type RoundtableRoundCount } from '../../shared/constants';
 import type { AIProvider, ProviderState } from '../../shared/types';
 import { buildAdapterPermissionSummary } from './adapterPermissions';
 import { AdapterAccessPanel } from './FocusPane';
@@ -18,15 +18,30 @@ import {
   MODE_ROLE_LABEL_KEYS,
   MODE_ROLE_MODE_LABEL_KEYS,
   assignModeRole,
+  brainstormSeatCount,
+  codingHasReviewer2,
+  codingHasTester2,
   consultHasReviewer,
   consultInitialCount,
+  debateHasCon2,
+  debateHasPro2,
   keepModeRolesWithinProviders,
   modeRoleFieldsForAssignment,
   replaceModeRoleProvider,
+  roundtableHasSummary,
+  roundtableSeatCount,
+  setBrainstormSeatCount,
+  setCodingIncludeReviewer2,
+  setCodingIncludeTester2,
   setConsultIncludeReviewer,
   setConsultInitialCount,
+  setDebateIncludeCon2,
+  setDebateIncludePro2,
+  setRoundtableIncludeSummary,
+  setRoundtableSeatCount,
   type ConsultInitialCount,
   type ModeRoleAssignments,
+  type RoundtableSeatCount,
 } from './modeRoleAssignment';
 import { compareVersions, fetchLatestRelease } from './updateCheck';
 import { host } from '../host';
@@ -541,6 +556,86 @@ export function SettingsModal({
                     {t(MODE_ROLE_MODE_LABEL_KEYS[roleMode])}
                   </summary>
                   <div className="space-y-3 border-t border-zinc-200 p-3 dark:border-zinc-800">
+                    {roleMode === 'debate' ? (
+                      <div className="flex flex-wrap items-center gap-4 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
+                        <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                          <input
+                            type="checkbox"
+                            checked={debateHasPro2(draft.modeRoles.debate)}
+                            disabled={!lineupComplete || saving}
+                            onChange={(event) =>
+                              updateDraft({
+                                modeRoles: setDebateIncludePro2(
+                                  draft.modeRoles,
+                                  event.target.checked,
+                                  draft.activeProviders,
+                                ),
+                              })
+                            }
+                            className="h-3.5 w-3.5 accent-sky-700"
+                          />
+                          <span>{t('settings.modeRoles.debate.includePro2')}</span>
+                        </label>
+                        <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                          <input
+                            type="checkbox"
+                            checked={debateHasCon2(draft.modeRoles.debate)}
+                            disabled={!lineupComplete || saving}
+                            onChange={(event) =>
+                              updateDraft({
+                                modeRoles: setDebateIncludeCon2(
+                                  draft.modeRoles,
+                                  event.target.checked,
+                                  draft.activeProviders,
+                                ),
+                              })
+                            }
+                            className="h-3.5 w-3.5 accent-sky-700"
+                          />
+                          <span>{t('settings.modeRoles.debate.includeCon2')}</span>
+                        </label>
+                      </div>
+                    ) : null}
+                    {roleMode === 'coding' ? (
+                      <div className="flex flex-wrap items-center gap-4 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
+                        <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                          <input
+                            type="checkbox"
+                            checked={codingHasReviewer2(draft.modeRoles.coding)}
+                            disabled={!lineupComplete || saving}
+                            onChange={(event) =>
+                              updateDraft({
+                                modeRoles: setCodingIncludeReviewer2(
+                                  draft.modeRoles,
+                                  event.target.checked,
+                                  draft.activeProviders,
+                                ),
+                              })
+                            }
+                            className="h-3.5 w-3.5 accent-sky-700"
+                          />
+                          <span>{t('settings.modeRoles.coding.includeReviewer2')}</span>
+                        </label>
+                        <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                          <input
+                            type="checkbox"
+                            checked={codingHasTester2(draft.modeRoles.coding)}
+                            disabled={!lineupComplete || saving}
+                            onChange={(event) =>
+                              updateDraft({
+                                modeRoles: setCodingIncludeTester2(
+                                  draft.modeRoles,
+                                  event.target.checked,
+                                  draft.activeProviders,
+                                ),
+                              })
+                            }
+                            className="h-3.5 w-3.5 accent-sky-700"
+                          />
+                          <span>{t('settings.modeRoles.coding.includeTester2')}</span>
+                        </label>
+                      </div>
+                    ) : null}
                     {roleMode === 'consult' ? (
                       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
                         <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
@@ -581,6 +676,98 @@ export function SettingsModal({
                             className="h-3.5 w-3.5 accent-sky-700"
                           />
                           <span>{t('settings.modeRoles.consult.includeReviewer')}</span>
+                        </label>
+                      </div>
+                    ) : null}
+                    {roleMode === 'roundtable' ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                            <span>{t('settings.modeRoles.roundtable.seatCount')}</span>
+                            <select
+                              value={roundtableSeatCount(draft.modeRoles.roundtable)}
+                              disabled={!lineupComplete || saving}
+                              onChange={(event) =>
+                                updateDraft({
+                                  modeRoles: setRoundtableSeatCount(
+                                    draft.modeRoles,
+                                    Number(event.target.value) as RoundtableSeatCount,
+                                    draft.activeProviders,
+                                  ),
+                                })
+                              }
+                              className="border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-1 text-xs text-zinc-900 dark:text-zinc-100 outline-none focus:border-sky-500 dark:focus:border-sky-600"
+                            >
+                              <option value={2}>2</option>
+                              <option value={3}>3</option>
+                              <option value={4}>4</option>
+                              <option value={5}>5</option>
+                              <option value={6}>6</option>
+                            </select>
+                          </label>
+                          <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                            <span>{t('settings.modeRoles.roundtable.rounds')}</span>
+                            <select
+                              value={draft.roundtableRounds}
+                              disabled={!lineupComplete || saving}
+                              onChange={(event) =>
+                                updateDraft({
+                                  roundtableRounds: Number(event.target.value) as RoundtableRoundCount,
+                                })
+                              }
+                              className="border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-1 text-xs text-zinc-900 dark:text-zinc-100 outline-none focus:border-sky-500 dark:focus:border-sky-600"
+                            >
+                              <option value={2}>2</option>
+                              <option value={3}>3</option>
+                              <option value={4}>4</option>
+                              <option value={5}>5</option>
+                            </select>
+                          </label>
+                        </div>
+                        <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                          <input
+                            type="checkbox"
+                            checked={roundtableHasSummary(draft.modeRoles.roundtable)}
+                            disabled={!lineupComplete || saving}
+                            onChange={(event) =>
+                              updateDraft({
+                                modeRoles: setRoundtableIncludeSummary(
+                                  draft.modeRoles,
+                                  event.target.checked,
+                                  draft.activeProviders,
+                                ),
+                              })
+                            }
+                            className="h-3.5 w-3.5 accent-sky-700"
+                          />
+                          <span>{t('settings.modeRoles.roundtable.includeSummary')}</span>
+                        </label>
+                      </div>
+                    ) : null}
+                    {roleMode === 'brainstorm' ? (
+                      <div className="flex flex-wrap items-center gap-3 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
+                        <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+                          <span>{t('settings.modeRoles.roundtable.seatCount')}</span>
+                          <select
+                            value={brainstormSeatCount(draft.modeRoles.brainstorm)}
+                            disabled={!lineupComplete || saving}
+                            onChange={(event) =>
+                              updateDraft({
+                                modeRoles: setBrainstormSeatCount(
+                                  draft.modeRoles,
+                                  Number(event.target.value) as RoundtableSeatCount,
+                                  draft.activeProviders,
+                                ),
+                              })
+                            }
+                            className="border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-1 text-xs text-zinc-900 dark:text-zinc-100 outline-none focus:border-sky-500 dark:focus:border-sky-600"
+                          >
+                            <option value={2}>2</option>
+                            <option value={3}>3</option>
+                            <option value={4}>4</option>
+                            <option value={5}>5</option>
+                            <option value={6}>6</option>
+                          </select>
                         </label>
                       </div>
                     ) : null}

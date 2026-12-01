@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
+import { parseSvgDiagramMarker, type CapturedDiagram } from '../../shared/diagrams';
+import { CapturedSvgDiagram, MermaidDiagram } from './Diagram';
 
 export interface MarkdownTextProps {
   text: string;
+  diagrams?: readonly CapturedDiagram[];
 }
 
 interface Fence {
@@ -315,6 +318,10 @@ function matchFence(line: string): Fence | null {
   return { character: match[1][0] as Fence['character'], length: match[1].length };
 }
 
+function fenceLanguage(line: string): string {
+  return line.match(/^ {0,3}(?:`{3,}|~{3,})(.*)$/)?.[1].trim().split(/\s+/, 1)[0].toLowerCase() ?? '';
+}
+
 function closesFence(line: string, fence: Fence): boolean {
   const match = line.match(/^ {0,3}(`+|~+)[\t ]*$/);
   return Boolean(match && match[1][0] === fence.character && match[1].length >= fence.length);
@@ -403,7 +410,7 @@ function renderHeading(content: string, level: number, key: string): ReactNode {
   );
 }
 
-function renderBlocks(text: string): ReactNode[] {
+function renderBlocks(text: string, diagrams: ReadonlyMap<string, CapturedDiagram>): ReactNode[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const blocks: ReactNode[] = [];
   let cursor = 0;
@@ -420,6 +427,7 @@ function renderBlocks(text: string): ReactNode[] {
     const fence = matchFence(lines[cursor]);
     if (fence) {
       const key = nextKey('code');
+      const language = fenceLanguage(lines[cursor]);
       const codeLines: string[] = [];
       cursor += 1;
       while (cursor < lines.length && !closesFence(lines[cursor], fence)) {
@@ -427,14 +435,27 @@ function renderBlocks(text: string): ReactNode[] {
         cursor += 1;
       }
       if (cursor < lines.length) cursor += 1;
+      const source = codeLines.join('\n');
       blocks.push(
-        <pre
-          key={key}
-          className="my-3 overflow-x-auto whitespace-pre rounded-md bg-zinc-100 p-3 text-sm leading-relaxed dark:bg-zinc-900"
-        >
-          <code className="font-mono">{codeLines.join('\n')}</code>
-        </pre>,
+        language === 'mermaid' ? (
+          <MermaidDiagram key={key} source={source} />
+        ) : (
+          <pre
+            key={key}
+            className="my-3 overflow-x-auto whitespace-pre rounded-md bg-zinc-100 p-3 text-sm leading-relaxed dark:bg-zinc-900"
+          >
+            <code className="font-mono">{source}</code>
+          </pre>
+        ),
       );
+      continue;
+    }
+
+    const diagramId = parseSvgDiagramMarker(lines[cursor]);
+    const diagram = diagramId ? diagrams.get(diagramId) : undefined;
+    if (diagram) {
+      blocks.push(<CapturedSvgDiagram key={nextKey('diagram')} diagram={diagram} />);
+      cursor += 1;
       continue;
     }
 
@@ -568,6 +589,7 @@ function renderBlocks(text: string): ReactNode[] {
   return blocks;
 }
 
-export function MarkdownText({ text }: MarkdownTextProps) {
-  return <div className="min-w-0 break-words leading-relaxed">{renderBlocks(text)}</div>;
+export function MarkdownText({ text, diagrams = [] }: MarkdownTextProps) {
+  const diagramsById = new Map(diagrams.map((diagram) => [diagram.id, diagram]));
+  return <div className="min-w-0 break-words leading-relaxed">{renderBlocks(text, diagramsById)}</div>;
 }

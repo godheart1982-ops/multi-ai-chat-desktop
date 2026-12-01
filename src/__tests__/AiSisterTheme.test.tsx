@@ -27,6 +27,14 @@ describe('AI-Sister commemorative theme components', () => {
     expect(html).toContain('ai-sister-avatar--lg');
   });
 
+  it('uses a localized initial for providers without a commemorative portrait', () => {
+    const html = renderToStaticMarkup(<AiSisterAvatar provider="qwen" size="md" />);
+
+    expect(html).toContain('data-provider="qwen"');
+    expect(html).toContain('>千</span>');
+    expect(html).not.toContain('<img');
+  });
+
   it('uses the supplied Meta AI portrait for the optional provider', () => {
     const html = renderToStaticMarkup(<AiSisterAvatar provider="meta" size="md" />);
 

@@ -45,6 +45,22 @@ describe('M4c share export helpers', () => {
     expect(content).toContain('## 🤖 system\n\nnotice');
   });
 
+  it('exports Mermaid source and replaces captured SVG markers with embedded images', () => {
+    const messages: ExportMessage[] = [
+      {
+        role: 'ai',
+        provider: 'chatgpt',
+        content: '```mermaid\nflowchart LR\n  A --> B\n```\n\n[SVG diagram diagram-1: API]',
+        diagrams: [{ id: 'diagram-1', svg: '<svg><text>API</text></svg>', summary: 'API' }],
+      },
+    ];
+    const { content } = buildMarkdown(messages, 'free', fixedDate);
+
+    expect(content).toContain('```mermaid\nflowchart LR\n  A --> B\n```');
+    expect(content).toContain(`![API](data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg><text>API</text></svg>')})`);
+    expect(content).not.toContain('[SVG diagram diagram-1: API]');
+  });
+
   it('renders an empty export as only the header block', () => {
     const { content } = buildMarkdown([], 'consult', fixedDate);
 

@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import type { CapturedDiagram } from '../../shared/diagrams';
 import { MarkdownText } from '../ui/MarkdownText';
 
-function renderMarkdown(text: string): string {
-  return renderToStaticMarkup(<MarkdownText text={text} />);
+function renderMarkdown(text: string, diagrams?: readonly CapturedDiagram[]): string {
+  return renderToStaticMarkup(<MarkdownText text={text} diagrams={diagrams} />);
 }
 
 describe('MarkdownText', () => {
@@ -81,6 +82,25 @@ second line
     expect(html.match(/<td/g)).toHaveLength(2);
     expect(html).toContain('a|b');
     expect(html).not.toContain('a\\|b');
+  });
+
+  it('recognizes Mermaid blocks without removing their source while rendering is pending', () => {
+    const html = renderMarkdown('```mermaid\nflowchart LR\n  A --> B\n```');
+
+    expect(html).toContain('<pre');
+    expect(html).toContain('flowchart LR\n  A --&gt; B');
+    expect(html).not.toContain('```mermaid');
+  });
+
+  it('replaces a captured SVG marker only when matching diagram metadata exists', () => {
+    const marker = '[SVG diagram diagram-1: API · Database]';
+    const html = renderMarkdown(marker, [
+      { id: 'diagram-1', svg: '<svg><text>API</text></svg>', summary: 'API · Database' },
+    ]);
+
+    expect(html).not.toContain('diagram-1');
+    expect(html).toContain('[API · Database]');
+    expect(renderMarkdown(marker)).toContain(marker);
   });
 
   it('escapes plain text and refuses non-http link protocols', () => {

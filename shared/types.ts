@@ -1,7 +1,7 @@
 // Portions adapted from teddashh/multi-ai-chat (MIT).
 // Extended for Multi-AI Chat Desktop per docs/SPEC.md v1.1.
 
-export type AIProvider = 'chatgpt' | 'claude' | 'gemini' | 'grok' | 'meta' | 'kimi' | 'deepseek' | 'doubao';
+export type AIProvider = 'chatgpt' | 'claude' | 'gemini' | 'grok' | 'meta' | 'kimi' | 'deepseek' | 'doubao' | 'qwen';
 
 // Snapshot schema compatibility alias.
 export type AIProviderV2 = AIProvider;
@@ -19,6 +19,8 @@ export type WorkflowPresetId = ChatMode | 'brainstorm';
 export interface DebateRoles {
   pro: AIProvider;
   con: AIProvider;
+  pro2?: AIProvider;
+  con2?: AIProvider;
   judge: AIProvider;
   summary: AIProvider;
 }
@@ -35,18 +37,32 @@ export interface ConsultRoles {
 export interface CodingRoles {
   planner: AIProvider;
   reviewer: AIProvider;
+  reviewer2?: AIProvider;
   coder: AIProvider;
   tester: AIProvider;
+  tester2?: AIProvider;
 }
 
 export interface RoundtableRoles {
   first: AIProvider;
   second: AIProvider;
-  third: AIProvider;
-  fourth: AIProvider;
+  third?: AIProvider;
+  fourth?: AIProvider;
+  fifth?: AIProvider;
+  sixth?: AIProvider;
+  summary?: AIProvider;
 }
 
-export type ModeRoles = DebateRoles | ConsultRoles | CodingRoles | RoundtableRoles;
+export interface BrainstormRoles {
+  first: AIProvider;
+  second: AIProvider;
+  third?: AIProvider;
+  fourth?: AIProvider;
+  fifth?: AIProvider;
+  sixth?: AIProvider;
+}
+
+export type ModeRoles = DebateRoles | ConsultRoles | CodingRoles | RoundtableRoles | BrainstormRoles;
 
 export interface ChatMessage {
   id: string;

@@ -5,6 +5,7 @@ import grokAdapterSeed from '../../adapters/grok.json';
 import kimiAdapterSeed from '../../adapters/kimi.json';
 import deepseekAdapterSeed from '../../adapters/deepseek.json';
 import doubaoAdapterSeed from '../../adapters/doubao.json';
+import qwenAdapterSeed from '../../adapters/qwen.json';
 import type { AIProvider, BridgeMessage } from '../../shared/types';
 
 const PRE_SEND_DELAY_MS = 800;
@@ -1706,6 +1707,68 @@ describe('injected engine input hardening', () => {
     expect(env.input.textContent).toBe('');
     expect(env.sendButton?.clickCount).toBe(0);
     expect(errorDone(env)?.payload).toBe('[Error: 豆包 login is required]');
+  });
+
+  it('pastes into Qwen without an aria-label, replaces the old draft, and captures the reply', async () => {
+    vi.useFakeTimers();
+    const env = createEnv({ inputKind: 'contenteditable' });
+    env.input.setAttribute('contenteditable', 'true');
+    env.input.setAttribute('role', 'textbox');
+    env.input.setVisibleText('旧草稿');
+    let pasteCount = 0;
+    env.input.onDispatch = (event) => {
+      if (event.type !== 'paste') return;
+      pasteCount += 1;
+      const clipboardEvent = event as unknown as FakeClipboardEvent;
+      env.input.setVisibleText(clipboardEvent.clipboardData?.getData('text/plain') ?? '');
+    };
+    env.detectorElements.set('[contenteditable="true"][role="textbox"]', [env.input]);
+    env.sendButton!.setAttribute('aria-label', '发送消息');
+    const handler = await installEngine(env);
+    dispatchAdapter(handler, {
+      ...qwenAdapterSeed,
+      provider: 'qwen',
+      inputStrategy: 'prosemirror-paste',
+      sendStrategy: 'click',
+      timing: { ...qwenAdapterSeed.timing, doneDelayMs: 200, chunkDebounceMs: 20, backupPollMs: 100 },
+    });
+    expect(env.emitted.at(-1)).toMatchObject({ action: 'STATUS_REPORT', provider: 'qwen', payload: { login: 'logged_in' } });
+
+    const reply = new FakeElement(env.document, 'div');
+    reply.textContent = 'Qwen markdown reply';
+    let submittedText = '';
+    env.sendButton!.onClick = () => {
+      submittedText = env.input.textContent;
+      env.input.setVisibleText('');
+      env.detectorElements.set(qwenAdapterSeed.responseSelectors[0], [reply]);
+    };
+
+    const prompt = '<response-language-policy version="1">zh-CN</response-language-policy>\n\n都在干嘛？';
+    send(handler, prompt, 'qwen');
+    await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS + 1000);
+
+    expect(pasteCount).toBe(1);
+    expect(submittedText).toBe(prompt);
+    expect(env.sendButton?.clickCount).toBe(1);
+    expect(env.emitted.filter((message) => message.action === 'RESPONSE_DONE')).toEqual([
+      { v: 1, action: 'RESPONSE_DONE', provider: 'qwen', payload: 'Qwen markdown reply' },
+    ]);
+  });
+
+  it('reports Qwen logged out before touching its guest composer', async () => {
+    vi.useFakeTimers();
+    const env = createEnv({ inputKind: 'textarea' });
+    env.detectorElements.set(qwenAdapterSeed.inputSelectors[0], [env.input]);
+    env.detectorElements.set(qwenAdapterSeed.loggedOutDetectors[0], [new FakeElement(env.document, 'button')]);
+    const handler = await installEngine(env);
+    dispatchAdapter(handler, { ...qwenAdapterSeed, provider: 'qwen', inputStrategy: 'prosemirror-paste', sendStrategy: 'click' });
+
+    send(handler, 'synthetic qwen guest test', 'qwen');
+    await vi.advanceTimersByTimeAsync(PRE_SEND_DELAY_MS);
+
+    expect(env.input.textContent).toBe('');
+    expect(env.sendButton?.clickCount).toBe(0);
+    expect(errorDone(env)?.payload).toBe('[Error: 千问 login is required]');
   });
 
   it('fills the usable ChatGPT composer when the same selector matches a hidden editor', async () => {

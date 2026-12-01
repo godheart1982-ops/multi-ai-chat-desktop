@@ -1,3 +1,11 @@
+import {
+  MAX_CAPTURED_DIAGRAMS,
+  MAX_CAPTURED_SVG_LENGTH,
+  MAX_DIAGRAM_SUMMARY_LENGTH,
+  svgDiagramMarker,
+  type CapturedDiagram,
+} from '../shared/diagrams';
+
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
 
@@ -19,11 +27,17 @@ const BLOCK_TAGS = new Set([
   'P',
   'SECTION',
 ]);
-const OMITTED_TAGS = new Set(['BUTTON', 'NOSCRIPT', 'SCRIPT', 'STYLE', 'SVG', 'TEMPLATE']);
+const OMITTED_TAGS = new Set(['BUTTON', 'NOSCRIPT', 'SCRIPT', 'STYLE', 'TEMPLATE']);
 const TABLE_SECTION_TAGS = new Set(['TBODY', 'TFOOT', 'THEAD']);
 
 interface SerializationContext {
   protectedBlocks: string[];
+  diagrams: CapturedDiagram[];
+}
+
+export interface SerializedResponse {
+  text: string;
+  diagrams: CapturedDiagram[];
 }
 
 // The finish-time DOM read is authoritative even when the provider revised or shortened its
@@ -33,14 +47,19 @@ export function finalResponseText(cached: string, fresh: string | null): string 
 }
 
 export function serializeResponseText(root: Element): string {
-  const context: SerializationContext = { protectedBlocks: [] };
+  return serializeResponse(root).text;
+}
+
+export function serializeResponse(root: Element): SerializedResponse {
+  const context: SerializationContext = { protectedBlocks: [], diagrams: [] };
   const serialized = normalizeDocument(serializeNode(root, context));
   // A replacer function, not a replacement string: $&, $', $` and $$ inside a code block are
   // expanded by String.replace substitution rules and would rewrite the block with other content.
-  return context.protectedBlocks.reduce(
-    (text, block, index) => text.replace(protectedToken(index), () => block),
+  const text = context.protectedBlocks.reduce(
+    (value, block, index) => value.replace(protectedToken(index), () => block),
     serialized,
   );
+  return { text, diagrams: context.diagrams };
 }
 
 function serializeNode(node: Node, context: SerializationContext): string {
@@ -51,6 +70,7 @@ function serializeNode(node: Node, context: SerializationContext): string {
   const tag = tagName(element);
   if (OMITTED_TAGS.has(tag)) return '';
   if (isMathRoot(element, tag)) return mathText(element, tag);
+  if (tag === 'SVG') return block(serializeSvgDiagram(element, context));
   if (attribute(element, 'aria-hidden') === 'true') return '';
   if (!element.childNodes) return normalizeText(element.textContent ?? '');
 
@@ -74,6 +94,39 @@ function serializeNode(node: Node, context: SerializationContext): string {
   if (tag === 'IMG' || tag === 'CANVAS' || tag === 'VIDEO') return '';
   if (tag === 'LI') return block(content);
   return BLOCK_TAGS.has(tag) ? block(content) : content;
+}
+
+function serializeSvgDiagram(element: Element, context: SerializationContext): string {
+  const summary = svgTextSummary(element);
+  if (!summary) return '';
+  const fallback = `[SVG diagram: ${summary}]`;
+  if (context.diagrams.length >= MAX_CAPTURED_DIAGRAMS) return fallback;
+  const svg = (element as Element & { outerHTML?: unknown }).outerHTML;
+  if (typeof svg !== 'string' || !svg.trim() || svg.length > MAX_CAPTURED_SVG_LENGTH) return fallback;
+  const id = `diagram-${context.diagrams.length + 1}`;
+  context.diagrams.push({ id, svg, summary });
+  return svgDiagramMarker(id, summary);
+}
+
+function svgTextSummary(root: Element): string {
+  const labels: string[] = [];
+  const seen = new Set<string>();
+  const visit = (node: Node) => {
+    if (node.nodeType === TEXT_NODE) {
+      const label = normalizeText(node.textContent ?? '').trim();
+      if (label && !seen.has(label)) {
+        seen.add(label);
+        labels.push(label);
+      }
+      return;
+    }
+    if (node.nodeType !== ELEMENT_NODE) return;
+    const element = node as Element;
+    if (typeof element.tagName !== 'string' || ['SCRIPT', 'STYLE'].includes(tagName(element))) return;
+    for (const child of Array.from(element.childNodes ?? [])) visit(child);
+  };
+  visit(root);
+  return labels.join(' · ').slice(0, MAX_DIAGRAM_SUMMARY_LENGTH);
 }
 
 // KaTeX and MathJax can mark a math root or its rendered glyphs aria-hidden, so the generic

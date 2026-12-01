@@ -1,4 +1,5 @@
 import { AI_PROVIDERS, CHAT_MODES } from '../../shared/constants';
+import { parseSvgDiagramMarker, type CapturedDiagram } from '../../shared/diagrams';
 import type { ChatMode } from '../../shared/types';
 import type { ExecutionSnapshot } from '../workflow/snapshot/types';
 
@@ -8,6 +9,7 @@ export interface ExportMessage {
   provider?: string;
   modeRole?: string;
   content: string;
+  diagrams?: readonly CapturedDiagram[];
 }
 
 export interface ExportProvenance {
@@ -58,11 +60,26 @@ export function buildMarkdown(
         : 'AI';
       const roleLabel = msg.modeRole ? ` (${msg.modeRole})` : '';
       lines.push(`## 🤖 ${providerName}${roleLabel}`, '');
-      lines.push(msg.content);
+      lines.push(contentWithDiagrams(msg));
     }
     lines.push('', '---', '');
   }
   return { title, content: lines.join('\n') };
+}
+
+function contentWithDiagrams(message: ExportMessage): string {
+  if (!message.diagrams?.length) return message.content;
+  const diagrams = new Map(message.diagrams.map((diagram) => [diagram.id, diagram]));
+  return message.content
+    .split('\n')
+    .map((line) => {
+      const id = parseSvgDiagramMarker(line);
+      const diagram = id ? diagrams.get(id) : undefined;
+      if (!diagram) return line;
+      const label = (diagram.summary || 'SVG diagram').replace(/[\]\r\n]/g, ' ').trim();
+      return `![${label}](data:image/svg+xml;charset=utf-8,${encodeURIComponent(diagram.svg)})`;
+    })
+    .join('\n');
 }
 
 function appendSnapshotProvenance(lines: string[], snapshot: ExecutionSnapshot): void {

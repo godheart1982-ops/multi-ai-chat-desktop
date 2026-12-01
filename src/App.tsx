@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AI_PROVIDERS, CHAT_MODES, DEFAULT_FREE_TARGET_PROVIDERS } from '../shared/constants';
+import { normalizeCapturedDiagrams, type CapturedDiagram } from '../shared/diagrams';
 import { providerRoleLabelsForMode } from './ui/modeRoleAssignment';
-import type { AIProvider, BridgeMessage, ChatMode, ConsultRoles, ProviderState, WorkflowPresetId } from '../shared/types';
+import type { AIProvider, BridgeMessage, ChatMode, CodingRoles, ConsultRoles, DebateRoles, ProviderState, RoundtableRoles, WorkflowPresetId } from '../shared/types';
 import { startBridgePull, resetProviderBootState } from './bridge/pull';
 import { isRenderableResponseMessage } from './bridge/render';
 import { publishBridgeMessage } from './bridge/bus';
@@ -90,7 +91,7 @@ import {
   type PresentationCommandHost,
   waitForPresentationTargetBounds,
 } from './ui/presentationCommands';
-import { buildConsultGraph, preflightGraph, workflowGraphs } from './workflow/graph';
+import { buildBrainstormGraph, buildCodingGraph, buildConsultGraph, buildDebateGraph, buildRoundtableGraph, preflightGraph } from './workflow/graph';
 import { defaultRolesForPreset, presetForId } from './ui/presetCatalogData';
 import { buildPreflightDialogModel } from './ui/preflightModel';
 import { preflightFromResult, type PreflightSubject } from './ui/preflightFromResult';
@@ -144,6 +145,7 @@ interface Bubble {
   authorLabel?: string;
   role: 'user' | 'ai';
   content: string;
+  diagrams?: CapturedDiagram[];
   final?: boolean;
   truncated?: boolean;
   modeRole?: string;
@@ -162,6 +164,7 @@ function conversationMessages(messages: readonly Bubble[]): ConversationSessionM
     id: message.id,
     role: message.role,
     content: message.content,
+    ...(message.diagrams?.length ? { diagrams: message.diagrams } : {}),
     ...(message.provider ? { provider: message.provider } : {}),
     ...(message.authorLabel ? { authorLabel: message.authorLabel } : {}),
     ...(message.modeRole ? { modeRole: message.modeRole } : {}),
@@ -195,6 +198,7 @@ function bubblesFromSession(session: ConversationSession): Bubble[] {
     id: message.id,
     role: message.role,
     content: message.content,
+    ...(message.diagrams?.length ? { diagrams: message.diagrams } : {}),
     ...(message.provider ? { provider: message.provider } : {}),
     ...(message.authorLabel ? { authorLabel: message.authorLabel } : {}),
     ...(message.modeRole ? { modeRole: message.modeRole } : {}),
@@ -263,16 +267,17 @@ export function presentationHiddenProvidersForCenterSurface({
   return new Set([centered]);
 }
 
-function renderablePayload(payload: unknown): { content: string; truncated: boolean } {
-  if (typeof payload === 'string') return { content: payload, truncated: false };
+function renderablePayload(payload: unknown): { content: string; diagrams: CapturedDiagram[]; truncated: boolean } {
+  if (typeof payload === 'string') return { content: payload, diagrams: [], truncated: false };
   if (payload && typeof payload === 'object' && 'text' in payload) {
-    const typed = payload as { text?: unknown; truncated?: unknown };
+    const typed = payload as { text?: unknown; truncated?: unknown; diagrams?: unknown };
     return {
       content: typeof typed.text === 'string' ? typed.text : '',
+      diagrams: normalizeCapturedDiagrams(typed.diagrams),
       truncated: typed.truncated === true,
     };
   }
-  return { content: JSON.stringify(payload ?? ''), truncated: false };
+  return { content: JSON.stringify(payload ?? ''), diagrams: [], truncated: false };
 }
 
 function isGeneratedImageResponse(content: string): boolean {
@@ -428,6 +433,7 @@ export default function App() {
     return undefined;
   }, [centeredProvider, messages]);
   const centerText = latestCenterBubble?.content;
+  const centerDiagrams = latestCenterBubble?.diagrams;
   const centerTextFinal = latestCenterBubble?.final === true;
 
   const overlayGuardOpen =
@@ -757,7 +763,7 @@ export default function App() {
         active = createActiveProviderResponse(message.provider);
         activeResponses.current.set(message.provider, active);
       }
-      const { content, truncated } = renderablePayload(message.payload);
+      const { content, diagrams, truncated } = renderablePayload(message.payload);
       if (
         message.action === 'RESPONSE_DONE' &&
         isGeneratedImageResponse(content) &&
@@ -771,7 +777,7 @@ export default function App() {
         if (existing) {
           return current.map((bubble) =>
             bubble.id === id
-              ? { ...bubble, content, truncated, final: message.action === 'RESPONSE_DONE' ? true : bubble.final }
+              ? { ...bubble, content, diagrams, truncated, final: message.action === 'RESPONSE_DONE' ? true : bubble.final }
               : bubble,
           );
         }
@@ -783,6 +789,7 @@ export default function App() {
             provider: message.provider,
             modeRole: active.label,
             content,
+            diagrams,
             truncated,
             final: message.action === 'RESPONSE_DONE',
           },
@@ -1491,6 +1498,7 @@ export default function App() {
         mode,
         presetId,
         roles: workflowRoles,
+        roundtableRounds: snapshotSettings.roundtableRounds,
         targets: workflowTargets,
         activeProviders: snapshotSettings.activeProviders,
         locale: localeRef.current,
@@ -1588,12 +1596,16 @@ export default function App() {
     }
 
     const serialGraph = brainstorm
-      ? workflowGraphs.brainstorm
+      ? buildBrainstormGraph(workflowRoles as RoundtableRoles | undefined)
       : serialMode === 'consult'
         ? buildConsultGraph(workflowRoles as ConsultRoles | undefined)
-        : serialMode
-          ? workflowGraphs[serialMode]
-          : undefined;
+        : serialMode === 'roundtable'
+          ? buildRoundtableGraph(workflowRoles as RoundtableRoles | undefined, settingsRef.current.roundtableRounds)
+          : serialMode === 'debate'
+            ? buildDebateGraph(workflowRoles as DebateRoles | undefined)
+            : serialMode === 'coding'
+              ? buildCodingGraph(workflowRoles as CodingRoles | undefined)
+              : undefined;
     if (serialGraph) {
       try {
         const result = await preflightGraph(
@@ -1675,8 +1687,8 @@ export default function App() {
     setActiveSessionId(transition.active.id);
     replayContextSessionRef.current = undefined;
     setMessages([]);
-    setMode('free');
-    setPresetId('free');
+    setMode(transition.active.mode);
+    setPresetId(transition.active.presetId ?? transition.active.mode);
     setPresetDetailsId(undefined);
     setWorkflowStatus('');
     setProcessTrace(undefined);
@@ -2032,6 +2044,7 @@ export default function App() {
               presentation={presentation}
               centerSurface={centerSurface}
               centerText={centerText}
+              centerDiagrams={centerDiagrams}
               centerTextFinal={centerTextFinal}
               userHidden={userHidden}
               presentationHidden={presentationHidden}
@@ -2303,7 +2316,7 @@ export const ChatMessage = memo(function ChatMessage({
         <div className="whitespace-pre-wrap text-sm italic text-zinc-500 dark:text-zinc-500">{translateKey('chat.thinking', locale)}</div>
       ) : (
         <div className="text-sm">
-          <MarkdownText text={message.content} />
+          <MarkdownText text={message.content} diagrams={message.diagrams} />
         </div>
       )}
       {message.truncated ? <div className="mt-2 text-xs text-amber-700 dark:text-amber-300">{translateKey('chat.truncated', locale)}</div> : null}

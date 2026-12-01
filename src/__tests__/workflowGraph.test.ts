@@ -17,7 +17,11 @@ import { host } from '../host';
 import { resetCancelState } from '../workflow/cancel';
 import {
   brainstormGraph,
+  buildBrainstormGraph,
+  buildCodingGraph,
   buildConsultGraph,
+  buildDebateGraph,
+  buildRoundtableGraph,
   codingGraph,
   consultGraph,
   debateGraph,
@@ -437,7 +441,7 @@ describe('workflow graph foundation', () => {
     expect(duplicatePreflight.aliased).toEqual(['chatgpt']);
 
     const sentPrompts: Array<{ provider: AIProvider; prompt: string }> = [];
-    const hugeReply = `${'A'.repeat(5500)}${'M'.repeat(4000)}${'Z'.repeat(1500)}`;
+    const hugeReply = `${'A'.repeat(35000)}${'M'.repeat(25000)}${'Z'.repeat(5000)}`;
     vi.mocked(host.provider.send).mockImplementation(async (provider, prompt) => {
       sentPrompts.push({ provider, prompt });
       const reply = sentPrompts.length === 1 ? hugeReply : `reply-${sentPrompts.length}`;
@@ -447,13 +451,13 @@ describe('workflow graph foundation', () => {
     await executeGraph(graph, { text: 'Compare architectures', roles });
 
     expect(sentPrompts).toHaveLength(6);
-    // Initial 4 prompts include relaxed length guidance for >= 3 responders
+    // Initial 4 prompts pass the user's question verbatim without artificial length caps
     for (const entry of sentPrompts.slice(0, 4)) {
-      expect(entry.prompt).toContain('800-1500');
+      expect(entry.prompt).toBe('Compare architectures');
     }
-    // Reviewer prompt fits within the 9,000-char dynamic budget instead of sending an 11,000-char blob
+    // Reviewer prompt fits within the 60,000-char safety budget instead of sending an unbounded blob
     expect(sentPrompts[4].prompt).toContain('共省略');
-    expect(sentPrompts[4].prompt.length).toBeLessThan(9500);
+    expect(sentPrompts[4].prompt.length).toBeLessThan(61000);
     // Summary receives all 4 initial + reviewer
     expect(sentPrompts[5].prompt).toContain('以上 5 份內容');
     expect(truncateConsultSegment('short').length).toBe(5);
@@ -482,5 +486,157 @@ describe('workflow graph foundation', () => {
     expect(sentPrompts).toHaveLength(4);
     expect(sentPrompts[3].provider).toBe('gemini');
     expect(sentPrompts[3].prompt).toContain('以上 3 份內容');
+  });
+
+  it('builds and executes a configurable 4-seat 2-round roundtable graph with summary and filters failed turns', async () => {
+    const roles = {
+      first: 'chatgpt' as const,
+      second: 'claude' as const,
+      third: 'grok' as const,
+      fourth: 'gemini' as const,
+      summary: 'gemini' as const,
+    };
+    const graph = buildRoundtableGraph(roles, 2);
+    expect(validateGraph(graph)).toEqual([]);
+
+    const sentPrompts: Array<{ provider: AIProvider; prompt: string }> = [];
+    vi.mocked(host.provider.send).mockImplementation(async (provider, prompt) => {
+      sentPrompts.push({ provider, prompt });
+      const reply = `turn-${sentPrompts.length}`;
+      queueMicrotask(() => publishBridgeMessage(done(provider, reply)));
+    });
+
+    await executeGraph(graph, { text: '设计一个多 AI 讨论方案', roles });
+
+    // 4 seats × 2 rounds + 1 summary = 9 turns
+    expect(sentPrompts).toHaveLength(9);
+    expect(sentPrompts[8].provider).toBe('gemini');
+    expect(sentPrompts[8].prompt).toContain('turn-1');
+    expect(sentPrompts[8].prompt).toContain('turn-8');
+
+    // Failed/skipped turns in history are filtered out by buildPrompt and summary
+    const filteredPrompt = PROMPTS.roundtable.buildPrompt(
+      'topic',
+      2,
+      'grok',
+      [
+        { round: 1, name: 'ChatGPT', text: 'valid-turn-1' },
+        { round: 1, name: 'Claude', text: '[Error: timeout]' },
+        { round: 1, name: 'Gemini', text: '[Skipped]' },
+      ],
+      2,
+      4,
+    );
+    expect(filteredPrompt).toContain('valid-turn-1');
+    expect(filteredPrompt).not.toContain('[Error: timeout]');
+    expect(filteredPrompt).not.toContain('[Skipped]');
+  });
+
+  it('converts workflow prompt wrappers to Simplified Chinese in zh-CN locale while preserving user question verbatim', async () => {
+    const sentPrompts: Array<{ provider: AIProvider; prompt: string }> = [];
+    vi.mocked(host.provider.send).mockImplementation(async (provider, prompt) => {
+      sentPrompts.push({ provider, prompt });
+      queueMicrotask(() => publishBridgeMessage(done(provider, `reply-${provider}`)));
+    });
+
+    const userQuestion = '请帮我比较這兩個方案：简体和繁體都原样保留';
+    await executeGraph(debateGraph, {
+      text: userQuestion,
+      roles: DEFAULT_DEBATE_ROLES,
+      locale: 'zh-CN',
+    });
+
+    expect(sentPrompts).toHaveLength(4);
+    // User question is preserved verbatim (both simplified and traditional chars untouched)
+    for (const entry of sentPrompts) {
+      expect(entry.prompt).toContain(userQuestion);
+    }
+    // Static Traditional Chinese wrapper terms are converted to Simplified Chinese
+    expect(sentPrompts[0].prompt).toContain('请从支持、赞同的角度回答以下问题，提出你最强的论点');
+    expect(sentPrompts[0].prompt).not.toContain('請從支持');
+    expect(sentPrompts[3].prompt).toContain('请综合正反双方的论点与裁判的评析');
+    expect(sentPrompts[3].prompt).not.toContain('請綜合');
+  });
+
+  it('builds and executes a 6-seat debate graph with pro2 and con2', async () => {
+    const roles = {
+      pro: 'chatgpt' as const,
+      con: 'claude' as const,
+      pro2: 'grok' as const,
+      con2: 'deepseek' as const,
+      judge: 'kimi' as const,
+      summary: 'gemini' as const,
+    };
+    const graph = buildDebateGraph(roles);
+    expect(validateGraph(graph)).toEqual([]);
+
+    const sent: Array<{ provider: AIProvider; prompt: string }> = [];
+    vi.mocked(host.provider.send).mockImplementation(async (provider, prompt) => {
+      sent.push({ provider, prompt });
+      queueMicrotask(() => publishBridgeMessage(done(provider, `debate-${sent.length}`)));
+    });
+
+    await executeGraph(graph, { text: 'AI 是否会取代初级程序员', roles });
+
+    expect(sent.map((s) => s.provider)).toEqual(['chatgpt', 'claude', 'grok', 'deepseek', 'kimi', 'gemini']);
+    expect(sent[4].prompt).toContain('正方二辯觀點');
+    expect(sent[4].prompt).toContain('反方二辯觀點');
+    expect(sent[5].prompt).toContain('debate-5');
+  });
+
+  it('builds and executes an expanded coding graph with reviewer2 and tester2', async () => {
+    const roles = {
+      planner: 'gemini' as const,
+      reviewer: 'chatgpt' as const,
+      reviewer2: 'grok' as const,
+      coder: 'claude' as const,
+      tester: 'deepseek' as const,
+      tester2: 'kimi' as const,
+    };
+    const graph = buildCodingGraph(roles);
+    expect(validateGraph(graph)).toEqual([]);
+
+    const sent: Array<{ provider: AIProvider; prompt: string }> = [];
+    vi.mocked(host.provider.send).mockImplementation(async (provider, prompt) => {
+      sent.push({ provider, prompt });
+      queueMicrotask(() => publishBridgeMessage(done(provider, `code-step-${sent.length}`)));
+    });
+
+    await executeGraph(graph, { text: 'Implement LRU cache', roles });
+
+    expect(sent).toHaveLength(10);
+    expect(sent.map((s) => s.provider)).toEqual([
+      'gemini',
+      'chatgpt',
+      'claude',
+      'chatgpt',
+      'grok',
+      'deepseek',
+      'kimi',
+      'claude',
+      'gemini',
+      'claude',
+    ]);
+    // coderV2 receives all 4 review/test outputs
+    expect(sent[7].prompt).toContain('code-step-4');
+    expect(sent[7].prompt).toContain('code-step-5');
+    expect(sent[7].prompt).toContain('code-step-6');
+    expect(sent[7].prompt).toContain('code-step-7');
+  });
+
+  it('builds a 6-seat brainstorm graph with 72 rotating turns', () => {
+    const roles = {
+      first: 'chatgpt' as const,
+      second: 'claude' as const,
+      third: 'gemini' as const,
+      fourth: 'grok' as const,
+      fifth: 'deepseek' as const,
+      sixth: 'kimi' as const,
+      summary: 'gemini' as const,
+    };
+    const graph = buildBrainstormGraph(roles);
+    expect(validateGraph(graph)).toEqual([]);
+    expect(Object.keys(graph.nodes)).toHaveLength(72);
+    expect(graph.preflight.requiredRoles).toEqual(['first', 'second', 'third', 'fourth', 'fifth', 'sixth']);
   });
 });

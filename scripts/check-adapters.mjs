@@ -27,8 +27,8 @@ const expected = {
     responseSelectors: ['[data-message-author-role="assistant"] .markdown', '[data-message-author-role="assistant"]', '[data-markdown-text-style="assistant-message"]:not([data-markdown-text-tone="tertiary"])'],
     loginDetectors: ['.ProseMirror[contenteditable="true"]', '#prompt-textarea', '[data-testid="send-button"]'],
     loggedOutDetectors: ['[data-testid="login-button"]', '[data-testid="signup-button"]', '[data-testid="login-form"]'],
-    thinkingDetectors: ['[data-testid="stop-button"]', 'button[aria-label="Stop generating"]', 'button[aria-label="Stop streaming"]', 'button[aria-label="Stop"]', 'button[aria-label="停止生成"]', 'button[aria-label="停止串流"]'],
-    stopButtonSelectors: ['[data-testid="stop-button"]', 'button[aria-label="Stop generating"]', 'button[aria-label="Stop streaming"]', 'button[aria-label="Stop"]', 'button[aria-label="停止生成"]', 'button[aria-label="停止串流"]'],
+    thinkingDetectors: ['[data-testid="stop-button"]', 'button[data-testid="composer-stop-button"]', 'button[aria-label^="Stop"]', 'button[aria-label^="停止"]'],
+    stopButtonSelectors: ['[data-testid="stop-button"]', 'button[data-testid="composer-stop-button"]', 'button[aria-label^="Stop"]', 'button[aria-label^="停止"]'],
   },
   claude: {
     schemaVersion: 1,
@@ -67,8 +67,8 @@ const expected = {
     responseSelectors: ['.model-response-text .markdown', '.model-response-text', 'model-response .markdown', 'model-response message-content', '.response-content .markdown', '.message-content[data-message-id]'],
     loginDetectors: ['.ql-editor[contenteditable="true"]', 'rich-textarea [contenteditable="true"]', 'div[contenteditable="true"][aria-label="Enter a prompt here"]'],
     loggedOutDetectors: [],
-    thinkingDetectors: ['.loading-indicator', '.thinking-indicator', 'mat-progress-bar', 'button[aria-label="Stop response"]', 'button[aria-label="Stop"]', 'button[aria-label="停止回應"]', 'button[aria-label="停止回复"]', 'button[aria-label="停止生成"]', '.response-streaming', '[data-test-id="response-loading"]'],
-    stopButtonSelectors: ['button[aria-label="Stop response"]', 'button[aria-label="Stop"]', 'button[aria-label="停止回應"]', 'button[aria-label="停止回复"]', 'button[aria-label="停止生成"]'],
+    thinkingDetectors: ['.loading-indicator', '.thinking-indicator', 'mat-progress-bar', 'button.send-button.stop', 'button.stop', 'button:has(mat-icon[fonticon="stop"])', 'button:has(mat-icon[data-mat-icon-name="stop"])', 'button:has(.stop-icon)', '.stop-icon', 'button[aria-label^="Stop"]', 'button[aria-label^="停止"]', '.response-streaming', '[data-test-id="response-loading"]'],
+    stopButtonSelectors: ['button.send-button.stop', 'button.stop', 'button:has(mat-icon[fonticon="stop"])', 'button:has(mat-icon[data-mat-icon-name="stop"])', 'button:has(.stop-icon)', 'button[aria-label^="Stop"]', 'button[aria-label^="停止"]'],
   },
   grok: {
     schemaVersion: 2,
@@ -160,6 +160,22 @@ if (
   doubao.urls.login !== 'https://www.doubao.com/chat/'
 ) {
   throw new Error('Invalid Doubao adapter or URL scope');
+}
+
+const qwen = JSON.parse(await readFile(path.join(adapterDir, 'qwen.json'), 'utf8'));
+if (
+  !validate(qwen) ||
+  qwen.provider !== 'qwen' ||
+  qwen.displayName !== '千问' ||
+  qwen.urls.app !== 'https://www.qianwen.com/' ||
+  qwen.urls.login !== 'https://www.qianwen.com/' ||
+  !qwen.inputSelectors.includes('textarea[placeholder="向千问提问"]') ||
+  !qwen.inputSelectors.includes('[contenteditable="true"][role="textbox"]') ||
+  !qwen.loginDetectors.includes('[contenteditable="true"][role="textbox"]') ||
+  qwen.inputStrategy !== 'prosemirror-paste' ||
+  !qwen.sendButtonSelectors.includes('button[aria-label="发送消息"]')
+) {
+  throw new Error('Invalid Qwen adapter or URL scope');
 }
 
 const assertEqual = (actual, expectedValue, label) => {

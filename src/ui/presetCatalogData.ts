@@ -102,7 +102,7 @@ export function defaultRolesForPreset(
   presetId?: WorkflowPresetId,
   assignments: ModeRoleAssignments = DEFAULT_MODE_ROLE_ASSIGNMENTS,
 ): ModeRoles | undefined {
-  if (presetId === 'brainstorm') return { ...assignments.roundtable };
+  if (presetId === 'brainstorm') return { ...assignments.brainstorm };
   if (mode === 'free') return undefined;
   if (mode === 'debate') return { ...assignments.debate };
   if (mode === 'consult') return { ...assignments.consult };

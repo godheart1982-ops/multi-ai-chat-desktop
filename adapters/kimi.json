@@ -47,7 +47,7 @@
     ".chat-editor button[aria-label=\"Stop\"]",
     ".chat-editor button[aria-label=\"停止生成\"]"
   ],
-  "inputStrategy": "default",
+  "inputStrategy": "prosemirror-paste",
   "sendStrategy": "click",
   "timing": {
     "doneDelayMs": 3500,

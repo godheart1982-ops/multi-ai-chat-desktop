@@ -1,0 +1,78 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "adapterVersion": 1,
+  "provider": "qwen",
+  "displayName": "千问",
+  "urls": {
+    "app": "https://www.qianwen.com/",
+    "login": "https://www.qianwen.com/",
+    "match": [
+      "www.qianwen.com/*",
+      "qianwen.com/*"
+    ],
+    "ssoMatch": [
+      "login.taobao.com/*",
+      "passport.alipay.com/*"
+    ]
+  },
+  "inputSelectors": [
+    "textarea[placeholder=\"向千问提问\"]",
+    "textarea[placeholder*=\"千问\"]",
+    "[contenteditable=\"true\"][data-placeholder=\"向千问提问\"]",
+    "[contenteditable=\"true\"][aria-label=\"向千问提问\"]",
+    "[contenteditable=\"true\"][role=\"textbox\"]",
+    ".ProseMirror[contenteditable=\"true\"]",
+    "[contenteditable=\"true\"]",
+    "textarea"
+  ],
+  "sendButtonSelectors": [
+    "button[aria-label=\"发送消息\"]",
+    "button[aria-label=\"发送\"]",
+    "button[aria-label=\"Send message\"]",
+    "button[aria-label=\"Send\"]",
+    "button[type=\"submit\"]"
+  ],
+  "responseSelectors": [
+    ".chat-answers-card-wrap .qk-markdown",
+    ".qk-markdown.qk-markdown-react",
+    ".qk-markdown",
+    ".answer-common-card .markdown-pc-special-class",
+    "[data-message-author-role=\"assistant\"] .markdown",
+    ".markdown-body"
+  ],
+  "loginDetectors": [
+    "textarea[placeholder=\"向千问提问\"]",
+    "textarea[placeholder*=\"千问\"]",
+    "[contenteditable=\"true\"][data-placeholder=\"向千问提问\"]",
+    "[contenteditable=\"true\"][aria-label=\"向千问提问\"]",
+    "[contenteditable=\"true\"][role=\"textbox\"]",
+    ".ProseMirror[contenteditable=\"true\"]",
+    "[contenteditable=\"true\"]",
+    "button[aria-label=\"发送消息\"]"
+  ],
+  "loggedOutDetectors": [
+    "button[aria-label=\"登录\"]",
+    "button[aria-label=\"登录/注册\"]",
+    "button[aria-label=\"Log in\"]"
+  ],
+  "thinkingDetectors": [
+    "button[aria-label=\"停止回答\"]",
+    "button[aria-label^=\"停止\"]",
+    "button[aria-label^=\"Stop\"]",
+    "[data-card_name=\"bar_workflow\"] [class*=\"shimmer\"]"
+  ],
+  "stopButtonSelectors": [
+    "button[aria-label=\"停止回答\"]",
+    "button[aria-label^=\"停止\"]",
+    "button[aria-label^=\"Stop\"]"
+  ],
+  "inputStrategy": "prosemirror-paste",
+  "sendStrategy": "click",
+  "timing": {
+    "doneDelayMs": 4000,
+    "chunkDebounceMs": 600,
+    "statusIntervalMs": 10000,
+    "backupPollMs": 1500
+  }
+}

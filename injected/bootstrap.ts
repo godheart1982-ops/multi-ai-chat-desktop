@@ -42,7 +42,8 @@ export function capOutboxEntry(entry: OutboxEntry, maxBytes = PULL_MAX_DECODED_B
       next = { ...next, payload: next.action === 'RESPONSE_DONE' ? { text, truncated: true } : text };
     } else if (payload && typeof payload === 'object') {
       const copy = { ...(payload as Record<string, unknown>) };
-      if (typeof copy.data === 'string') copy.data = copy.data.slice(0, Math.max(0, Math.floor(copy.data.length * 0.75)));
+      if (Array.isArray(copy.diagrams) && copy.diagrams.length > 0) copy.diagrams = copy.diagrams.slice(0, -1);
+      else if (typeof copy.data === 'string') copy.data = copy.data.slice(0, Math.max(0, Math.floor(copy.data.length * 0.75)));
       else if (typeof copy.text === 'string') copy.text = copy.text.slice(0, Math.max(0, Math.floor(copy.text.length * 0.75)));
       else copy.truncated = true;
       if (next.action === 'RESPONSE_DONE') copy.truncated = true;

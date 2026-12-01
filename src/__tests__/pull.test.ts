@@ -465,6 +465,20 @@ describe('bootstrap outbox helpers', () => {
     expect((done.payload as { truncated?: boolean }).truncated).toBe(true);
   });
 
+  it('drops oversized SVG metadata before truncating the response text', () => {
+    const text = '[SVG diagram diagram-1: API · Database]';
+    const done = capOutboxEntry({
+      ...message(2, 'b1', 'RESPONSE_DONE'),
+      payload: {
+        text,
+        diagrams: [{ id: 'diagram-1', svg: 'x'.repeat(PULL_MAX_DECODED_BYTES * 2), summary: 'API · Database' }],
+      },
+    });
+
+    expect(byteLength(JSON.stringify(done))).toBeLessThanOrEqual(PULL_MAX_DECODED_BYTES);
+    expect(done.payload).toMatchObject({ text, diagrams: [], truncated: true });
+  });
+
   it('marks oversized string DONE payloads truncated without exceeding the pull cap', () => {
     const done = capOutboxEntry({
       ...message(2, 'b1', 'RESPONSE_DONE'),

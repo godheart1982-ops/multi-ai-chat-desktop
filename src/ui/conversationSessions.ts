@@ -1,3 +1,4 @@
+import { normalizeCapturedDiagrams, type CapturedDiagram } from '../../shared/diagrams';
 import type { ChatMode, WorkflowPresetId } from '../../shared/types';
 import { createUniqueSuffix } from './uniqueId';
 
@@ -12,6 +13,7 @@ export interface ConversationSessionMessage {
   id: string;
   role: 'user' | 'ai';
   content: string;
+  diagrams?: CapturedDiagram[];
   provider?: string;
   authorLabel?: string;
   modeRole?: string;
@@ -101,6 +103,7 @@ export function beginNewConversationSession({
   const normalizedSessions = normalizeConversationSessions(sessions);
   const normalizedMessages = normalizeConversationMessages(messages);
   const existing = normalizedSessions.find((session) => session.id === activeSessionId);
+  const normalizedPresetId = normalizePresetId(presetId, mode);
 
   if (normalizedMessages.length === 0) {
     const active = existing
@@ -109,14 +112,13 @@ export function beginNewConversationSession({
           title: DEFAULT_CONVERSATION_SESSION_TITLE,
           createdAt: existing.createdAt,
           updatedAt: Math.max(existing.createdAt, timestamp),
-          mode: 'free' as const,
+          mode,
+          ...(normalizedPresetId ? { presetId: normalizedPresetId } : {}),
           messages: [],
         }
-      : createConversationSession({ now: timestamp });
+      : createConversationSession({ now: timestamp, mode, presetId: normalizedPresetId });
     return { sessions: upsertConversationSession(normalizedSessions, active), active };
   }
-
-  const normalizedPresetId = normalizePresetId(presetId, mode);
   const base = existing ?? createConversationSession({ id: activeSessionId, now: timestamp });
   let archived = normalizedSessions;
   if (sessionContentChanged(base, normalizedMessages, mode, normalizedPresetId)) {
@@ -131,7 +133,7 @@ export function beginNewConversationSession({
     else delete archivedSession.presetId;
     archived = upsertConversationSession(normalizedSessions, archivedSession);
   }
-  const active = createConversationSession({ now: timestamp });
+  const active = createConversationSession({ now: timestamp, mode, presetId: normalizedPresetId });
   return { sessions: upsertConversationSession(archived, active), active };
 }
 
@@ -162,6 +164,8 @@ export function normalizeConversationSessionMessage(value: unknown): Conversatio
   const provider = nonEmptyString(value.provider);
   const authorLabel = nonEmptyString(value.authorLabel);
   const modeRole = nonEmptyString(value.modeRole);
+  const diagrams = normalizeCapturedDiagrams(value.diagrams);
+  if (diagrams.length > 0) message.diagrams = diagrams;
   if (provider) message.provider = provider;
   if (authorLabel) message.authorLabel = authorLabel;
   if (modeRole) message.modeRole = modeRole;
@@ -230,6 +234,7 @@ function conversationMessageEquals(left: ConversationSessionMessage, right: Conv
     left.id === right.id &&
     left.role === right.role &&
     left.content === right.content &&
+    JSON.stringify(left.diagrams ?? []) === JSON.stringify(right.diagrams ?? []) &&
     left.provider === right.provider &&
     left.authorLabel === right.authorLabel &&
     left.modeRole === right.modeRole &&
