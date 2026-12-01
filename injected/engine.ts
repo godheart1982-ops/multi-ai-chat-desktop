@@ -1344,17 +1344,50 @@ class InactiveSendOperationError extends Error {
     }
   }
 
-  async function quillAngularInput(el: Element, text: string, assertCanMutate: ChallengeMutationGuard) {
-    const editor = el as HTMLElement;
-    assertCanMutate();
-    tryFocus(editor, 'quill editor');
-    assertCanMutate();
-    // Trusted-Types-safe clear: Gemini enforces Trusted Types (CSP), under which ANY innerHTML
-    // assignment — even '' — throws "requires 'TrustedHTML' assignment". replaceChildren() removes
-    // all children with no HTML parsing, so it never trips Trusted Types.
+  const GEMINI_TXT_ATTACHMENT_THRESHOLD_CHARS = 500;
+  const GEMINI_TXT_ATTACHMENT_FILENAME = 'prompt-context.txt';
+  const GEMINI_HISTORY_ATTACHMENT_FILENAME = 'discussion-history.txt';
+  const GEMINI_TXT_ATTACHMENT_PROMPT = '请完整阅读txt文档附件中的本轮任务说明与资料，直接按要求回复。';
+  const GEMINI_HISTORY_DIVIDER_RE = /(── 以下是([^\n─]+?) ──)\r?\n\r?\n([\s\S]+)$/;
+  const GEMINI_SUMMARY_TAIL_RE = /\r?\n\r?\n(?=\*\*汇总原则：\*\*|请基于以上多轮讨论)/;
+
+  function splitGeminiPromptForAttachment(
+    text: string,
+  ): { composerText: string; attachmentText: string; filename: string } | null {
+    const match = GEMINI_HISTORY_DIVIDER_RE.exec(text);
+    if (match && typeof match.index === 'number') {
+      const prefix = text.slice(0, match.index);
+      const fullDivider = match[1];
+      const sectionLabel = match[2].trim();
+      const afterDivider = match[3];
+      const tailMatch = GEMINI_SUMMARY_TAIL_RE.exec(afterDivider);
+      const historyBody = (tailMatch && typeof tailMatch.index === 'number'
+        ? afterDivider.slice(0, tailMatch.index)
+        : afterDivider
+      ).trim();
+      const tail = tailMatch && typeof tailMatch.index === 'number' ? afterDivider.slice(tailMatch.index) : '';
+      if (historyBody.length >= GEMINI_TXT_ATTACHMENT_THRESHOLD_CHARS) {
+        return {
+          composerText: `${prefix}── ${sectionLabel}见txt文档附件 ──${tail}`,
+          attachmentText: `${fullDivider}\n\n${historyBody}`,
+          filename: GEMINI_HISTORY_ATTACHMENT_FILENAME,
+        };
+      }
+      return null;
+    }
+    if (text.length >= GEMINI_TXT_ATTACHMENT_THRESHOLD_CHARS) {
+      return {
+        composerText: GEMINI_TXT_ATTACHMENT_PROMPT,
+        attachmentText: text,
+        filename: GEMINI_TXT_ATTACHMENT_FILENAME,
+      };
+    }
+    return null;
+  }
+
+  function writeQuillParagraphs(editor: HTMLElement, text: string, assertCanMutate: ChallengeMutationGuard) {
     assertCanMutate();
     editor.replaceChildren();
-
     const lines = text.split('\n');
     const fragment = document.createDocumentFragment();
     for (const line of lines) {
@@ -1367,6 +1400,128 @@ class InactiveSendOperationError extends Error {
     assertCanMutate();
     editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
     assertCanMutate();
+  }
+
+  function createTextFileDataTransfer(text: string, filename: string): DataTransfer | null {
+    if (typeof File !== 'function' || typeof DataTransfer !== 'function') return null;
+    try {
+      const dt = new DataTransfer();
+      const file = new File([text], filename, { type: 'text/plain;charset=utf-8' });
+      dt.items.add(file);
+      return dt;
+    } catch {
+      return null;
+    }
+  }
+
+  function dispatchFileDrop(target: Element, dt: DataTransfer): void {
+    const createDragEvent = (type: string): Event => {
+      if (typeof DragEvent === 'function') {
+        try {
+          return new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt });
+        } catch {
+          // Fall through to generic Event with attached dataTransfer.
+        }
+      }
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      try {
+        Object.defineProperty(event, 'dataTransfer', { value: dt, configurable: true });
+      } catch {
+        // Ignore if non-configurable.
+      }
+      return event;
+    };
+    target.dispatchEvent(createDragEvent('dragenter'));
+    target.dispatchEvent(createDragEvent('dragover'));
+    target.dispatchEvent(createDragEvent('drop'));
+  }
+
+  function isElementDisabled(el: Element): boolean {
+    const disabledProp = (el as Element & { disabled?: unknown }).disabled;
+    if (disabledProp === true) return true;
+    const ariaDisabled = el.getAttribute?.('aria-disabled');
+    return ariaDisabled === 'true' || el.hasAttribute?.('disabled') === true;
+  }
+
+  function waitBrief(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      window.setTimeout(resolve, ms);
+    });
+  }
+
+  async function tryAttachGeminiTextFile(
+    editor: HTMLElement,
+    text: string,
+    assertCanMutate: ChallengeMutationGuard,
+  ): Promise<boolean> {
+    if (adapter?.provider !== 'gemini') return false;
+    const split = splitGeminiPromptForAttachment(text);
+    if (!split) return false;
+    const dt = createTextFileDataTransfer(split.attachmentText, split.filename);
+    if (!dt) return false;
+
+    const baseline = countComposerAttachments(editor);
+    const closest = (editor as Element & { closest?: (s: string) => Element | null }).closest;
+    const dropContainer =
+      typeof closest === 'function'
+        ? closest.call(editor, 'input-container, .input-area-container, form') ?? editor
+        : editor;
+
+    assertCanMutate();
+    dispatchFileDrop(dropContainer, dt);
+    await waitBrief(300);
+    assertCanMutate();
+
+    if (countComposerAttachments(editor) <= baseline && dropContainer !== editor) {
+      const dt2 = createTextFileDataTransfer(split.attachmentText, split.filename);
+      if (dt2) {
+        dispatchFileDrop(editor, dt2);
+        await waitBrief(300);
+        assertCanMutate();
+      }
+    }
+
+    if (countComposerAttachments(editor) <= baseline && typeof ClipboardEvent === 'function') {
+      const dt3 = createTextFileDataTransfer(split.attachmentText, split.filename);
+      if (dt3) {
+        try {
+          editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt3 }));
+          await waitBrief(300);
+          assertCanMutate();
+        } catch {
+          // Ignore if ClipboardEvent constructor rejects custom clipboardData.
+        }
+      }
+    }
+
+    if (countComposerAttachments(editor) <= baseline) return false;
+
+    writeQuillParagraphs(editor, split.composerText, assertCanMutate);
+
+    // Wait briefly for Gemini to finish uploading the TXT attachment and enable the Send button.
+    const activeAdapter = adapter;
+    for (let waited = 0; waited < 6_000; waited += 200) {
+      assertCanMutate();
+      const sendBtn = activeAdapter ? querySendButton(activeAdapter, editor) : null;
+      const spinner = dropContainer.querySelector?.('mat-progress-spinner, [role="progressbar"]');
+      if (sendBtn && !isElementDisabled(sendBtn) && !spinner) break;
+      await waitBrief(200);
+    }
+    return countComposerAttachments(editor) > baseline;
+  }
+
+  async function quillAngularInput(el: Element, text: string, assertCanMutate: ChallengeMutationGuard) {
+    const editor = el as HTMLElement;
+    assertCanMutate();
+    tryFocus(editor, 'quill editor');
+    assertCanMutate();
+    // Trusted-Types-safe clear: Gemini enforces Trusted Types (CSP), under which ANY innerHTML
+    // assignment — even '' — throws "requires 'TrustedHTML' assignment". replaceChildren() removes
+    // all children with no HTML parsing, so it never trips Trusted Types.
+    if (await tryAttachGeminiTextFile(editor, text, assertCanMutate)) {
+      return;
+    }
+    writeQuillParagraphs(editor, text, assertCanMutate);
 
     await Promise.resolve();
     assertCanMutate();
@@ -2143,6 +2298,9 @@ class InactiveSendOperationError extends Error {
     '.attachment-list > *',
     '.file-item',
     '.upload-file-item',
+    'uploader-file-preview',
+    '[class*="file-preview"]',
+    '[class*="attachment-preview"]',
     '[class*="attachment-item"]',
     '[class*="file-card"]',
     '[class*="pasted-text"]',
@@ -2151,7 +2309,7 @@ class InactiveSendOperationError extends Error {
   function countComposerAttachments(input: Element | null): number {
     if (!input) return 0;
     const container =
-      input.closest('form, .chat-editor, #chat-box, [data-testid="chat-input"]') ??
+      input.closest('input-container, .input-area-container, form, .chat-editor, #chat-box, [data-testid="chat-input"]') ??
       input.parentElement?.parentElement ??
       input.parentElement;
     if (!container) return 0;
@@ -2171,6 +2329,7 @@ class InactiveSendOperationError extends Error {
         if (label.length > 0 && label.length <= 120) {
           if (
             /\bTXT\b\s*\d+(\.\d+)?\s*(B|KB|MB)\b/i.test(label) ||
+            /(?:prompt-context|discussion-history)\.txt/i.test(label) ||
             /粘贴的文本|貼上的文字|Pasted\s+text|在文本框中显示|在文字框中顯示|Show\s+in\s+text\s*box|テキストボックスに表示|Im\s+Textfeld\s+anzeigen/i.test(
               label,
             )
