@@ -101,12 +101,128 @@ function serializeNode(node: Node, context: SerializationContext): string {
   return BLOCK_TAGS.has(tag) ? block(content) : content;
 }
 
+const SVG_STYLE_TAGS = new Set([
+  'SVG',
+  'G',
+  'PATH',
+  'RECT',
+  'CIRCLE',
+  'ELLIPSE',
+  'POLYGON',
+  'POLYLINE',
+  'LINE',
+  'TEXT',
+  'TSPAN',
+  'MARKER',
+]);
+const SVG_TEXT_TAGS = new Set(['TEXT', 'TSPAN']);
+
+function inlineSvgComputedStyles(element: Element): string | null {
+  const raw = (element as Element & { outerHTML?: unknown }).outerHTML;
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  if (
+    typeof window === 'undefined' ||
+    typeof window.getComputedStyle !== 'function' ||
+    typeof element.cloneNode !== 'function' ||
+    typeof element.querySelectorAll !== 'function'
+  ) {
+    return raw;
+  }
+  try {
+    const clone = element.cloneNode(true) as Element;
+    if (!clone.getAttribute?.('xmlns')) {
+      clone.setAttribute?.('xmlns', 'http://www.w3.org/2000/svg');
+    }
+    const rect =
+      typeof (element as Element & { getBoundingClientRect?: () => { width: number; height: number } })
+        .getBoundingClientRect === 'function'
+        ? (element as Element & { getBoundingClientRect: () => { width: number; height: number } }).getBoundingClientRect()
+        : null;
+    if (rect && rect.width > 0 && rect.height > 0) {
+      const widthAttr = clone.getAttribute?.('width') ?? '';
+      const heightAttr = clone.getAttribute?.('height') ?? '';
+      if (!widthAttr || widthAttr.includes('%')) clone.setAttribute?.('width', String(Math.round(rect.width)));
+      if (!heightAttr || heightAttr.includes('%')) clone.setAttribute?.('height', String(Math.round(rect.height)));
+    }
+
+    const origNodes = [element, ...Array.from(element.querySelectorAll('*'))];
+    const cloneNodes = [clone, ...Array.from(clone.querySelectorAll('*'))];
+    const count = Math.min(origNodes.length, cloneNodes.length);
+
+    for (let index = 0; index < count; index += 1) {
+      const orig = origNodes[index];
+      const copy = cloneNodes[index];
+      const tag = tagName(orig);
+      const cs = window.getComputedStyle(orig);
+      if (!cs) continue;
+
+      if (SVG_STYLE_TAGS.has(tag)) {
+        const inlineStyle = copy.getAttribute?.('style');
+        if (inlineStyle && /var\s*\(/i.test(inlineStyle)) {
+          copy.removeAttribute?.('style');
+        }
+        copy.removeAttribute?.('class');
+
+        if (cs.fill) copy.setAttribute?.('fill', cs.fill);
+        if (cs.stroke) copy.setAttribute?.('stroke', cs.stroke);
+        if (cs.stroke && cs.stroke !== 'none') {
+          if (cs.strokeWidth) copy.setAttribute?.('stroke-width', cs.strokeWidth);
+          if (cs.strokeDasharray && cs.strokeDasharray !== 'none') {
+            copy.setAttribute?.('stroke-dasharray', cs.strokeDasharray);
+          }
+          if (cs.strokeLinecap && cs.strokeLinecap !== 'butt') {
+            copy.setAttribute?.('stroke-linecap', cs.strokeLinecap);
+          }
+          if (cs.strokeLinejoin && cs.strokeLinejoin !== 'miter') {
+            copy.setAttribute?.('stroke-linejoin', cs.strokeLinejoin);
+          }
+        }
+        if (cs.fillOpacity && cs.fillOpacity !== '1') copy.setAttribute?.('fill-opacity', cs.fillOpacity);
+        if (cs.strokeOpacity && cs.strokeOpacity !== '1') copy.setAttribute?.('stroke-opacity', cs.strokeOpacity);
+        if (cs.opacity && cs.opacity !== '1') copy.setAttribute?.('opacity', cs.opacity);
+
+        if (SVG_TEXT_TAGS.has(tag)) {
+          if (cs.fontSize) copy.setAttribute?.('font-size', cs.fontSize);
+          if (cs.fontFamily) copy.setAttribute?.('font-family', cs.fontFamily);
+          if (cs.fontWeight && cs.fontWeight !== '400' && cs.fontWeight !== 'normal') {
+            copy.setAttribute?.('font-weight', cs.fontWeight);
+          }
+          const textAnchor = cs.getPropertyValue?.('text-anchor');
+          if (textAnchor) copy.setAttribute?.('text-anchor', textAnchor);
+          const dominantBaseline = cs.getPropertyValue?.('dominant-baseline');
+          if (dominantBaseline && dominantBaseline !== 'auto') {
+            copy.setAttribute?.('dominant-baseline', dominantBaseline);
+          }
+        }
+      } else if (orig.closest?.('foreignObject')) {
+        const styleParts: string[] = [];
+        if (cs.color) styleParts.push(`color:${cs.color}`);
+        if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') {
+          styleParts.push(`background-color:${cs.backgroundColor}`);
+        }
+        if (cs.fontSize) styleParts.push(`font-size:${cs.fontSize}`);
+        if (cs.fontFamily) styleParts.push(`font-family:${cs.fontFamily}`);
+        if (cs.fontWeight) styleParts.push(`font-weight:${cs.fontWeight}`);
+        if (cs.textAlign) styleParts.push(`text-align:${cs.textAlign}`);
+        if (cs.borderRadius && cs.borderRadius !== '0px') styleParts.push(`border-radius:${cs.borderRadius}`);
+        if (styleParts.length > 0) {
+          copy.setAttribute?.('style', styleParts.join(';'));
+        }
+      }
+    }
+    const serialized = (clone as Element & { outerHTML?: unknown }).outerHTML;
+    return typeof serialized === 'string' && serialized.trim() ? serialized : raw;
+  } catch {
+    return raw;
+  }
+}
+
 function serializeSvgDiagram(element: Element, context: SerializationContext): string {
   const summary = svgTextSummary(element);
   if (!summary) return '';
   const fallback = `[SVG diagram: ${summary}]`;
   if (context.diagrams.length >= MAX_CAPTURED_DIAGRAMS) return fallback;
-  const svg = (element as Element & { outerHTML?: unknown }).outerHTML;
+  const svg = inlineSvgComputedStyles(element);
   if (typeof svg !== 'string' || !svg.trim() || svg.length > MAX_CAPTURED_SVG_LENGTH) return fallback;
   const id = `diagram-${context.diagrams.length + 1}`;
   context.diagrams.push({ id, svg, summary });

@@ -117,6 +117,7 @@ Configure 2–6 dedicated seats and toggle the final summary seat under **Settin
 
 - **Is my data sent to any third-party server?** No. The app runs 100% locally—your prompts go directly to each official AI website, and cookies/profiles stay isolated on your machine.
 - **What if a CAPTCHA or expired login appears?** Click the provider's card on the left to open its embedded webview, complete verification or sign in again, and continue.
+- **Why does `Ctrl+V` / `Ctrl+A` lag by ~0.5s right after copying while or after running multi-round workflows on Windows?** This app does not hook or monitor the Windows clipboard. This is caused by certain third-party IMEs (confirmed with iFlytek IME; other IMEs with similar background features may also trigger it) whose cloud input, context-based frequency tuning, smart correction, or clipboard-prediction features get activated by dense text input and briefly block modifier shortcuts when the clipboard changes. Disable those cloud/smart/clipboard features in your IME settings, or switch to a plain English keyboard (`Win + Space`), to resolve it immediately.
 - **Local History & Export**: Automatically keeps the latest 30 conversations locally with one-click Markdown export (including Mermaid/SVG diagrams and inline images).
 - **Account & Regional Limits**: Each AI provider's own subscription tiers, rate limits, and network/region requirements still apply.
 

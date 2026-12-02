@@ -117,6 +117,7 @@ Unter **Einstellungen → Workflow-Rollen → Brainstorming** werden 2–6 eigen
 
 - **Werden Daten an Drittserver gesendet?** Nein. Die App läuft vollständig lokal; deine Eingaben gehen ausschließlich direkt an die jeweiligen offiziellen KI-Websites, und Cookies/Profile bleiben isoliert auf deinem Gerät.
 - **Was tun bei CAPTCHA oder abgelaufenem Login?** Links auf die entsprechende KI-Karte klicken, um das integrierte Webview zu öffnen, dort manuell bestätigen oder neu anmelden und weitermachen.
+- **Warum verzögern `Ctrl+V` / `Ctrl+A` unter Windows nach Mehrrunden-Workflows kurz (~0,5 s) direkt nach dem Kopieren?** Diese App überwacht weder die Zwischenablage noch Tastatureingaben. Ursache sind bestimmte Drittanbieter-IMEs (bestätigt bei iFlytek IME; andere IMEs mit ähnlichen Hintergrundfunktionen können dies ebenfalls auslösen), deren Cloud-Eingabe, Kontext-Anpassung, Autokorrektur oder Zwischenablage-Vorschläge durch dichte Texteingaben aktiviert werden und Tastenkombinationen nach jeder Zwischenablage-Änderung kurz blockieren. Das Deaktivieren dieser Optionen im IME oder ein Wechsel auf die englische Tastatur (`Win + Space`) behebt das Problem sofort.
 - **Lokaler Verlauf & Export**: Speichert automatisch die letzten 30 Gespräche lokal mit 1-Klick-Markdown-Export (inkl. Mermaid-/SVG-Diagrammen und Inline-Bildern).
 - **Konto- & Regionsbeschränkungen**: Die jeweiligen Abo-Tarife, Nutzungslimits und Netzwerk-/Regionsbedingungen der KI-Anbieter gelten weiterhin.
 

@@ -1569,43 +1569,51 @@ class InactiveSendOperationError extends Error {
       const dt = createTextFileDataTransfer(split.attachmentText, split.filename);
       if (!dt) return false;
 
-      assertCanMutate();
-      dispatchFileDrop(dropContainer, dt);
-      attached = await waitForComposerAttachmentIncrease(editor, baseline, assertCanMutate, 1_200);
-
-      if (!attached && dropContainer !== editor) {
-        const dt2 = createTextFileDataTransfer(split.attachmentText, split.filename);
-        if (dt2) {
-          dispatchFileDrop(editor, dt2);
-          attached = await waitForComposerAttachmentIncrease(editor, baseline, assertCanMutate, 1_000);
-        }
-      }
-
-      if (!attached && typeof ClipboardEvent === 'function') {
-        const dt3 = createTextFileDataTransfer(split.attachmentText, split.filename);
-        if (dt3) {
-          try {
-            editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt3 }));
-            attached = await waitForComposerAttachmentIncrease(editor, baseline, assertCanMutate, 1_000);
-          } catch {
-            // Ignore if ClipboardEvent constructor rejects custom clipboardData.
-          }
-        }
-      }
-
-      if (!attached) {
+      const tryFileInputUpload = async (): Promise<boolean> => {
         const fileInput =
           (dropContainer.querySelector?.('input[type="file"]') ??
             document.querySelector('input[type="file"]')) as HTMLInputElement | null;
-        const dt4 = fileInput ? createTextFileDataTransfer(split.attachmentText, split.filename) : null;
-        if (fileInput && dt4) {
-          try {
-            fileInput.files = dt4.files;
-            fileInput.dispatchEvent(new Event('change', { bubbles: true }));
-            attached = await waitForComposerAttachmentIncrease(editor, baseline, assertCanMutate, 1_200);
-          } catch {
-            // Ignore if browser rejects synthetic file input assignment.
+        const dtFile = fileInput ? createTextFileDataTransfer(split.attachmentText, split.filename) : null;
+        if (!fileInput || !dtFile) return false;
+        try {
+          fileInput.files = dtFile.files;
+          fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+          return await waitForComposerAttachmentIncrease(editor, baseline, assertCanMutate, 2_000);
+        } catch {
+          return false;
+        }
+      };
+
+      assertCanMutate();
+      if (adapter.provider === 'doubao') {
+        // Doubao binds drop listeners on both ProseMirror (editor) and its outer React composer;
+        // a bubbling drop on editor triggers both simultaneously. Prefer input[type="file"], then
+        // drop directly on the outer container so ProseMirror's editor listener is bypassed.
+        attached = await tryFileInputUpload();
+        if (!attached) {
+          dispatchFileDrop(dropContainer, dt);
+          attached = await waitForComposerAttachmentIncrease(editor, baseline, assertCanMutate, 2_500);
+        }
+      } else {
+        // Dispatch a single bubbling drop on the editor so both editor-level and outer composer
+        // drop handlers see it once without double-triggering on slow-mounting attachment chips.
+        dispatchFileDrop(editor, dt);
+        attached = await waitForComposerAttachmentIncrease(editor, baseline, assertCanMutate, 2_500);
+
+        if (!attached && typeof ClipboardEvent === 'function') {
+          const dt3 = createTextFileDataTransfer(split.attachmentText, split.filename);
+          if (dt3) {
+            try {
+              editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt3 }));
+              attached = await waitForComposerAttachmentIncrease(editor, baseline, assertCanMutate, 1_500);
+            } catch {
+              // Ignore if ClipboardEvent constructor rejects custom clipboardData.
+            }
           }
+        }
+
+        if (!attached) {
+          attached = await tryFileInputUpload();
         }
       }
     }

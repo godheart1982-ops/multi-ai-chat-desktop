@@ -229,9 +229,18 @@ function contentWithDiagrams(message: ExportMessage): string {
       }
       if (!diagram.svg) return line;
       const label = (diagram.summary || 'SVG diagram').replace(/[\]\r\n]/g, ' ').trim();
-      return `![${label}](data:image/svg+xml;charset=utf-8,${encodeURIComponent(diagram.svg)})`;
+      return `![${label}](data:image/svg+xml;base64,${encodeSvgBase64(diagram.svg)})`;
     })
     .join('\n');
+}
+
+function encodeSvgBase64(svg: string): string {
+  const bytes = new TextEncoder().encode(svg);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
 }
 
 function appendSnapshotProvenance(lines: string[], snapshot: ExecutionSnapshot): void {

@@ -57,7 +57,7 @@ describe('M4c share export helpers', () => {
     const { content } = buildMarkdown(messages, 'free', fixedDate);
 
     expect(content).toContain('```mermaid\nflowchart LR\n  A --> B\n```');
-    expect(content).toContain(`![API](data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg><text>API</text></svg>')})`);
+    expect(content).toContain(`![API](data:image/svg+xml;base64,${Buffer.from('<svg><text>API</text></svg>', 'utf8').toString('base64')})`);
     expect(content).not.toContain('[SVG diagram diagram-1: API]');
   });
 
