@@ -287,7 +287,7 @@ export const CONSULT_PROVIDER_BUDGET_CHARS: Record<AIProvider, number> = {
   deepseek: 60000,
   doubao: 60000,
   qwen: 60000,
-  wenxin: 18000,
+  wenxin: 60000,
   mistral: 60000,
 };
 export const CONSULT_SEGMENT_MAX_CHARS = 4500;
@@ -394,7 +394,7 @@ export const PROMPTS = {
       const sections = finalEntries
         .map((entry, idx) => `【第 ${entry.round} 轮・${entry.name}】\n${fitted[idx]}`)
         .join('\n\n---\n\n');
-      return `你是本次头脑风暴的最终汇总员，而非裁决者或新的讨论参与者。\n\n你的任务是完整、忠实地汇总各参与 AI 最后一轮提交的成果。\n\n原始议题：「${question}」\n\n── 以下是各参与 AI 最后一轮（第 ${finalRound} 轮）提交的完整成果 ──\n\n${sections}\n\n**汇总原则：**\n\n1. 合并实质相同的观点，但保留各方案的独特细节、具体构想和实现路径。\n2. 按主题归类，并准确标注创意来源；多个 AI 提出相同观点时，可共同标注。\n3. 保留相互矛盾的方案、少数派观点、非主流创意及尚未解决的问题。\n4. 不评价优劣，不进行排名，不筛选最佳方案，不强行形成共识。\n5. 不引入任何参与者未提出的新观点、事实、建议、案例或推论。\n6. 不得为了压缩篇幅而遗漏具有独立价值的创意，也不得将具体构想过度概括为宽泛的原则。\n7. 若某位 AI 最后一轮未提交有效内容、发生错误或被跳过，如实标注缺席即可，不得猜测、代答或补全其观点。\n\n**输出格式：**\n\n- **参与情况：** 简要列出有效提交成果的 AI，以及缺席或跳过的 AI。\n- **主题速览：** 简洁列出本次汇总涉及的主要主题，方便快速浏览，不代表重要性排序。\n- **完整成果汇总：** 按主题展开各项创意，保留具体内容及来源。\n- **分歧与未解问题：** 如实呈现仍然存在的不同方案及尚未解决的问题；若无相关内容，可省略此部分。\n\n汇总篇幅应以完整保留有效信息为准，不设固定字数限制。\n\n你的职责是忠实整理本次头脑风暴的成果，而不是替参与者思考、评价或作出最终决定。`;
+      return `你是本次头脑风暴的最终汇总员，而非裁决者或新的讨论参与者。\n\n你的任务是完整、忠实地汇总各参与 AI 最后一轮提交的成果。\n\n原始议题：「${question}」\n\n── 以下是各参与 AI 最后一轮（第 ${finalRound} 轮）提交的完整成果 ──\n\n${sections}\n\n**汇总原则：**\n\n1. 合并实质相同的观点，但保留各方案的独特细节、具体构想和实现路径。\n2. 按主题归类，并准确标注创意来源；多个 AI 提出相同观点时，可共同标注。\n3. 保留相互矛盾的方案、少数派观点、非主流创意及尚未解决的问题。\n4. 不评价优劣，不进行排名，不筛选最佳方案，不强行形成共识。\n5. 不引入任何参与者未提出的新观点、事实、建议、案例或推论。\n6. 不得为了压缩篇幅而遗漏具有独立价值的创意，也不得将具体构想过度概括为宽泛的原则。\n7. 若某位 AI 最后一轮未提交有效内容、发生错误或被跳过，如实标注缺席即可，不得猜测、代答或补全其观点。\n\n**输出格式：**\n\n- **参与情况：** 简要列出有效提交成果的 AI，以及缺席或跳过的 AI。\n- **主题速览：** 简洁列出本次汇总涉及的主要主题，方便快速浏览，不代表重要性排序。\n- **完整成果汇总：** 按主题展开各项创意，保留具体内容及来源。\n- **分歧与未解问题：** 如实呈现仍然存在的不同方案及尚未解决的问题；若无相关内容，可省略此部分。\n\n汇总篇幅应以完整保留有效信息为准，不设固定字数限制。请仅使用标准 Markdown（标题、表格、列表）或 Mermaid 图表输出，不要使用网页交互卡片、宫格组件或自定义进度条。\n\n你的职责是忠实整理本次头脑风暴的成果，而不是替参与者思考、评价或作出最终决定。`;
     },
   },
   debate: {
@@ -440,7 +440,7 @@ export const PROMPTS = {
       return `用户问了：「${question}」\n\n${sections}\n\n你是裁判。请不要选边站，而是：\n1. 分别评论正反双方各位辩手论点的逻辑强度与弱点\n2. 指出双方论述中被忽略的盲点或隐含假设\n3. 列出哪些争议是真分歧、哪些只是语义或角度差异\n4. 给出这场辩论目前的焦点在哪\n\n你的工作不是下结论，而是把论点的结构梳理清楚，让后面的总结方能站在更高的视角收敛。`;
     },
     summary: (question: string, proResponse: string, conResponse: string, judgeResponse: string) =>
-      `用户问了：「${question}」\n\n正方观点：\n${proResponse}\n\n反方观点：\n${conResponse}\n\n裁判评论：\n${judgeResponse}\n\n请综合正反双方的论点与裁判的评析，指出各自的优缺点，并补上你自己的观点和结论。`,
+      `用户问了：「${question}」\n\n正方观点：\n${proResponse}\n\n反方观点：\n${conResponse}\n\n裁判评论：\n${judgeResponse}\n\n请综合正反双方的论点与裁判的评析，指出各自的优缺点，并补上你自己的观点和结论。请仅使用标准 Markdown（标题、表格、列表）或 Mermaid 图表输出，不要使用网页交互卡片或自定义进度条。`,
     summaryMulti: (
       question: string,
       entries: Array<{ label: string; text: string }>,
@@ -459,7 +459,7 @@ export const PROMPTS = {
       const fitted = fitConsultSegments(allTexts, consultBudgetForProvider(targetProvider));
       const sections = active.map((entry, idx) => `${entry.label}：\n${fitted[idx]}`).join('\n\n');
       const judgeSection = includeJudge ? `\n\n裁判评论：\n${fitted[active.length]}` : '';
-      return `用户问了：「${question}」\n\n${sections}${judgeSection}\n\n请综合正反双方各位辩手的论点与裁判的评析，指出各自的优缺点，并补上你自己的观点和最终结论。`;
+      return `用户问了：「${question}」\n\n${sections}${judgeSection}\n\n请综合正反双方各位辩手的论点与裁判的评析，指出各自的优缺点，并补上你自己的观点和最终结论。请仅使用标准 Markdown（标题、表格、列表）或 Mermaid 图表输出，不要使用网页交互卡片或自定义进度条。`;
     },
   },
   consult: {
@@ -508,7 +508,7 @@ export const PROMPTS = {
       reviewerResponse: string,
       reviewerName: string,
     ) =>
-      `用户问了：「${question}」\n\n${firstName} 的回答：\n${firstResponse}\n\n${secondName} 的回答：\n${secondResponse}\n\n${reviewerName} 的审查：\n${reviewerResponse}\n\n请综合以上三位的回答，找出共识与分歧，总结他们的说法，并做点研究补上你自己的最终答案。`,
+      `用户问了：「${question}」\n\n${firstName} 的回答：\n${firstResponse}\n\n${secondName} 的回答：\n${secondResponse}\n\n${reviewerName} 的审查：\n${reviewerResponse}\n\n请综合以上三位的回答，找出共识与分歧，总结他们的说法，并做点研究补上你自己的最终答案。请仅使用标准 Markdown（标题、表格、列表）或 Mermaid 图表输出，不要使用网页交互卡片或自定义进度条。`,
     summaryMulti: (
       question: string,
       entries: Array<{ name: string; text: string }>,
@@ -540,7 +540,7 @@ export const PROMPTS = {
         ? `\n\n${activeReviewer.name} 的审查：\n${fitted[activeEntries.length]}`
         : '';
       const totalCount = activeEntries.length + (activeReviewer ? 1 : 0);
-      return `用户问了：「${question}」\n\n${sections}${reviewSection}\n\n请综合以上 ${totalCount} 份内容，提炼共识与关键分歧，去芜存菁并给出你自己的最终完整答案。`;
+      return `用户问了：「${question}」\n\n${sections}${reviewSection}\n\n请综合以上 ${totalCount} 份内容，提炼共识与关键分歧，去芜存菁并给出你自己的最终完整答案。请仅使用标准 Markdown（标题、表格、列表）或 Mermaid 图表输出，不要使用网页交互卡片或自定义进度条。`;
     },
   },
   roundtable: {
@@ -590,7 +590,7 @@ export const PROMPTS = {
       const historyText = usableHistory
         .map((h) => `【第${h.round}轮・${h.name}】\n${h.text}`)
         .join('\n\n---\n\n');
-      return `你是本场圆桌讨论的最终总结主持人。\n\n原始需求／议题：「${question}」\n\n── 以下是完整讨论记录 ──\n\n${historyText}\n\n请基于以上多轮讨论，给出一份清晰、可直接落地的最终结论：\n1. 各方已达成的核心共识\n2. 关键分歧与你的最终权衡判断\n3. 明确的最终建议方案与优先执行步骤\n4. 仍需注意的风险或待验证假设`;
+      return `你是本场圆桌讨论的最终总结主持人。\n\n原始需求／议题：「${question}」\n\n── 以下是完整讨论记录 ──\n\n${historyText}\n\n请基于以上多轮讨论，给出一份清晰、可直接落地的最终结论：\n1. 各方已达成的核心共识\n2. 关键分歧与你的最终权衡判断\n3. 明确的最终建议方案与优先执行步骤\n4. 仍需注意的风险或待验证假设\n\n请仅使用标准 Markdown（标题、表格、列表）或 Mermaid 图表输出，不要使用网页交互卡片、宫格组件或自定义进度条。`;
     },
   },
   coding: {

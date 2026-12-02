@@ -6,8 +6,8 @@ const GEMINI_TRANSIENT_REFUSAL_REASON = 'gemini returned a transient canned refu
 const GEMINI_TRANSIENT_REFUSAL_PATTERNS: readonly RegExp[] = [
   /^我只是一个文本\s*AI[，,]?\s*在这方面没法帮到你[。.]?$/i,
   /^我只是一個文字\s*AI[，,]?\s*在這方面無法幫到你[。.]?$/i,
-  /^我只是一个语言模型[，,]?\s*(?:不具备这方面的信息或能力[，,]?\s*因此)?(?:无法|没法|不能)(?:帮你|帮到你|协助|处理)[^。.\n]{0,20}[。.]?$/i,
-  /^我只是一個語言模型[，,]?\s*(?:不具備這方面的資訊或能力[，,]?\s*因此)?(?:無法|沒法|不能)(?:幫你|幫到你|協助|處理)[^。.\n]{0,20}[。.]?$/i,
+  /^(?:我只是一个|身为一个)语言模型[，,]?\s*(?:不具备这方面的信息或能力[，,]?\s*因此)?(?:我)?(?:无法|没法|没办法|不能)(?:帮你|帮到你|协助|处理|提供这方面的帮助)[^。.\n]{0,20}[。.]?$/i,
+  /^(?:我只是一個|身為一個)語言模型[，,]?\s*(?:不具備這方面的資訊或能力[，,]?\s*因此)?(?:我)?(?:無法|沒法|沒辦法|不能)(?:幫你|幫到你|協助|處理|提供這方面的幫助)[^。.\n]{0,20}[。.]?$/i,
   /^I(?:'m| am) (?:just )?a (?:text-based AI|language model),? and (?:I )?(?:can(?:'t|not) assist with that|don't have the capacity to help with that)\.?$/i,
   /^I(?:'m| am) a text-based AI,? and that is outside of my capabilities\.?$/i,
   /^I seem to be encountering an error\. Can I try something else for you\??$/i,

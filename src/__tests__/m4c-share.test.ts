@@ -113,6 +113,28 @@ describe('M4c share export helpers', () => {
   it('builds deterministic markdown filenames from ISO timestamps', () => {
     expect(exportFilename('debate', fixedDate)).toBe('multi-ai-chat-debate-2026-07-04-13-45-07.md');
   });
+
+  it('builds a grouped clickable TOC with round, final summary, and back-to-top anchors', () => {
+    const messages: ExportMessage[] = [
+      { role: 'user', content: '2027年最值得投资的项目？' },
+      { role: 'ai', provider: 'chatgpt', modeRole: '头脑风暴第 1 轮', content: 'r1 chatgpt' },
+      { role: 'ai', provider: 'claude', modeRole: '头脑风暴第 1 轮', content: 'r1 claude' },
+      { role: 'ai', provider: 'gemini', modeRole: '头脑风暴第 2 轮', content: 'r2 gemini' },
+      { role: 'ai', provider: 'grok', modeRole: '最终总结', content: 'final wrap' },
+    ];
+    const { content } = buildMarkdown(messages, 'free', fixedDate, {
+      preset: { id: 'brainstorm', icon: '✨', name: '头脑风暴' },
+    });
+
+    expect(content).toContain('<a id="toc"></a>\n\n## 📑 目录');
+    expect(content).toContain('- [👤 提问](#msg-1)');
+    expect(content).toContain('- [第 1 轮](#round-1)：[ChatGPT](#msg-2) · [Claude](#msg-3)');
+    expect(content).toContain('- [第 2 轮](#round-2)：[Gemini](#msg-4)');
+    expect(content).toContain('- [✨ 最终总结（Grok）](#final-summary)');
+    expect(content).toContain('<a id="round-1"></a>\n<a id="msg-2"></a>\n## 🤖 ChatGPT (头脑风暴第 1 轮)');
+    expect(content).toContain('<a id="final-summary"></a>\n<a id="msg-5"></a>\n## 🤖 Grok (最终总结)');
+    expect(content).toContain('[↑ 返回目录](#toc)');
+  });
 });
 
 function buildSnapshot(): ExecutionSnapshot {

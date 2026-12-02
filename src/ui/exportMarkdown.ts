@@ -50,21 +50,168 @@ export function buildMarkdown(
   if (provenance.appVersion) lines.push(`> App version: ${provenance.appVersion}`);
   if (provenance.snapshot) appendSnapshotProvenance(lines, provenance.snapshot);
   lines.push('', '---', '');
-  for (const msg of messages) {
+  if (messages.length === 0) {
+    return { title, content: lines.join('\n') };
+  }
+
+  const annotated = annotateMessagesForToc(messages);
+  lines.push('<a id="toc"></a>', '', '## 📑 目录', '');
+  lines.push(...buildTocLines(annotated));
+  lines.push('', '---', '');
+
+  for (const item of annotated) {
+    const { msg } = item;
+    for (const anchor of item.anchors) {
+      lines.push(`<a id="${anchor}"></a>`);
+    }
     if (msg.role === 'user') {
       lines.push('## 👤 User', '');
       lines.push(...msg.content.split('\n').map((line) => `> ${line}`));
     } else {
-      const providerName = msg.provider
-        ? (AI_PROVIDERS[msg.provider as keyof typeof AI_PROVIDERS]?.name ?? msg.provider)
-        : 'AI';
       const roleLabel = msg.modeRole ? ` (${msg.modeRole})` : '';
-      lines.push(`## 🤖 ${providerName}${roleLabel}`, '');
+      lines.push(`## 🤖 ${item.providerName}${roleLabel}`, '');
       lines.push(contentWithDiagrams(msg));
     }
-    lines.push('', '---', '');
+    lines.push('', '[↑ 返回目录](#toc)', '', '---', '');
   }
   return { title, content: lines.join('\n') };
+}
+
+interface AnnotatedExportMessage {
+  msg: ExportMessage;
+  msgAnchor: string;
+  anchors: string[];
+  providerName: string;
+  userIndex: number;
+  roundNumber: number | null;
+  roundAnchor: string | null;
+  summaryAnchor: string | null;
+}
+
+function extractRoundNumber(modeRole?: string): number | null {
+  if (!modeRole) return null;
+  const zhMatch = /第\s*(\d+)\s*[轮輪]/.exec(modeRole);
+  if (zhMatch) return Number.parseInt(zhMatch[1], 10);
+  const enMatch = /\bround\s*(\d+)\b/i.exec(modeRole);
+  if (enMatch) return Number.parseInt(enMatch[1], 10);
+  return null;
+}
+
+function isSummaryModeRole(modeRole?: string): boolean {
+  if (!modeRole) return false;
+  return /最终总结|最終總結|总结|總結|summary/i.test(modeRole);
+}
+
+function annotateMessagesForToc(messages: readonly ExportMessage[]): AnnotatedExportMessage[] {
+  let userCount = 0;
+  let summaryCount = 0;
+  const seenRoundKeys = new Set<string>();
+  const annotated: AnnotatedExportMessage[] = [];
+
+  for (let index = 0; index < messages.length; index += 1) {
+    const msg = messages[index];
+    const msgAnchor = `msg-${index + 1}`;
+    const anchors: string[] = [];
+    const providerName = msg.provider
+      ? (AI_PROVIDERS[msg.provider as keyof typeof AI_PROVIDERS]?.name ?? msg.provider)
+      : 'AI';
+
+    if (msg.role === 'user') {
+      userCount += 1;
+      anchors.push(msgAnchor);
+      annotated.push({
+        msg,
+        msgAnchor,
+        anchors,
+        providerName,
+        userIndex: userCount,
+        roundNumber: null,
+        roundAnchor: null,
+        summaryAnchor: null,
+      });
+      continue;
+    }
+
+    const roundNumber = extractRoundNumber(msg.modeRole);
+    let roundAnchor: string | null = null;
+    if (roundNumber !== null) {
+      const roundKey = `${userCount}:${roundNumber}`;
+      if (!seenRoundKeys.has(roundKey)) {
+        seenRoundKeys.add(roundKey);
+        roundAnchor = userCount <= 1 ? `round-${roundNumber}` : `turn-${userCount}-round-${roundNumber}`;
+        anchors.push(roundAnchor);
+      }
+    }
+
+    let summaryAnchor: string | null = null;
+    if (roundNumber === null && isSummaryModeRole(msg.modeRole)) {
+      summaryCount += 1;
+      summaryAnchor = summaryCount === 1 ? 'final-summary' : `final-summary-${summaryCount}`;
+      anchors.push(summaryAnchor);
+    }
+
+    anchors.push(msgAnchor);
+    annotated.push({
+      msg,
+      msgAnchor,
+      anchors,
+      providerName,
+      userIndex: userCount,
+      roundNumber,
+      roundAnchor,
+      summaryAnchor,
+    });
+  }
+
+  return annotated;
+}
+
+function buildTocLines(annotated: readonly AnnotatedExportMessage[]): string[] {
+  const totalUsers = annotated.filter((item) => item.msg.role === 'user').length;
+  const toc: string[] = [];
+  let index = 0;
+
+  while (index < annotated.length) {
+    const item = annotated[index];
+    if (item.msg.role === 'user') {
+      const label = totalUsers > 1 ? `👤 提问 ${item.userIndex}` : '👤 提问';
+      toc.push(`- [${label}](#${item.msgAnchor})`);
+      index += 1;
+      continue;
+    }
+
+    if (item.roundNumber !== null) {
+      const roundNum = item.roundNumber;
+      const userTurn = item.userIndex;
+      const roundAnchor = item.roundAnchor ?? item.msgAnchor;
+      const speakers: string[] = [];
+      while (
+        index < annotated.length &&
+        annotated[index].msg.role === 'ai' &&
+        annotated[index].roundNumber === roundNum &&
+        annotated[index].userIndex === userTurn
+      ) {
+        const speaker = annotated[index];
+        speakers.push(`[${speaker.providerName}](#${speaker.msgAnchor})`);
+        index += 1;
+      }
+      toc.push(`- [第 ${roundNum} 轮](#${roundAnchor})：${speakers.join(' · ')}`);
+      continue;
+    }
+
+    if (item.summaryAnchor) {
+      const roleTitle = item.msg.modeRole?.trim() || '最终总结';
+      toc.push(`- [✨ ${roleTitle}（${item.providerName}）](#${item.summaryAnchor})`);
+      index += 1;
+      continue;
+    }
+
+    const roleSuffix = item.msg.modeRole ? ` (${item.msg.modeRole})` : '';
+    toc.push(`- [🤖 ${item.providerName}${roleSuffix}](#${item.msgAnchor})`);
+    index += 1;
+  }
+
+  return toc;
 }
 
 function contentWithDiagrams(message: ExportMessage): string {

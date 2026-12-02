@@ -81,6 +81,7 @@ function serializeNode(node: Node, context: SerializationContext): string {
   if (tag === 'HR') return block('---');
   if (tag === 'PRE') return block(protectCodeBlock(element, context));
   if (tag === 'TABLE') return block(tableToMarkdown(element));
+  if (tag === 'DL') return block(serializeDefinitionList(element, context));
   if (tag === 'UL' || tag === 'OL') return block(serializeList(element, tag === 'OL', context, 0));
   if (tag === 'BLOCKQUOTE') return block(serializeBlockquote(element, context));
   if (/^H[1-6]$/.test(tag)) {
@@ -452,10 +453,39 @@ function normalizeText(value: string): string {
   return value.replace(/[\t\r\n ]+/g, ' ');
 }
 
+const ATTACHMENT_CITATION_LINE_RE =
+  /^(?:(?:粘贴的文本|貼上的文字|Pasted\s+text)\s*(?:\(\d+\))?\s*(?:\([^)]+\))?|(?:discussion-history|prompt-context)(?:\s*\(\d+\))?)\.txt$/i;
+
+function serializeDefinitionList(element: Element, context: SerializationContext): string {
+  const items: string[] = [];
+  let pendingTerm: string | null = null;
+  for (const child of directChildElements(element)) {
+    const childTag = tagName(child);
+    if (childTag === 'DT') {
+      if (pendingTerm) items.push(`- **${pendingTerm}**`);
+      pendingTerm = serializeChildren(child, context).replace(/\s+/g, ' ').trim();
+    } else if (childTag === 'DD') {
+      const desc = serializeChildren(child, context).replace(/\s+/g, ' ').trim();
+      if (pendingTerm && desc) {
+        items.push(`- **${pendingTerm}**：${desc}`);
+        pendingTerm = null;
+      } else if (desc) {
+        items.push(`- ${desc}`);
+      }
+    } else {
+      const text = serializeNode(child, context).trim();
+      if (text) items.push(text);
+    }
+  }
+  if (pendingTerm) items.push(`- **${pendingTerm}**`);
+  return items.join('\n');
+}
+
 function normalizeDocument(value: string): string {
   return value
     .replace(/\r\n?/g, '\n')
     .split('\n')
+    .filter((line) => !ATTACHMENT_CITATION_LINE_RE.test(line.trim()))
     .map((line) => (line.trim() ? line.replace(/[\t ]+$/g, '') : ''))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')

@@ -780,7 +780,7 @@ class InactiveSendOperationError extends Error {
       await inputStrategies[activeAdapter.inputStrategy](input, text, assertCanMutate);
       emitComposerFill('done', fillChars, Math.max(0, Date.now() - fillStartedAt));
       assertCanMutate();
-      stagedAsAttachment = countComposerAttachments(input) > preFillAttachmentBaseline;
+      stagedAsAttachment = stagedAsAttachment || countComposerAttachments(input) > preFillAttachmentBaseline;
       assertInputLanded(input, text, activeAdapter.inputStrategy, stagedAsAttachment);
     } catch (error) {
       if (error instanceof ChallengeActiveError) {
@@ -940,7 +940,11 @@ class InactiveSendOperationError extends Error {
       return;
     }
 
-    if (activeAdapter.provider === 'chatgpt' && !composerTextMatches(currentInput, pendingPromptText)) {
+    if (
+      activeAdapter.provider === 'chatgpt' &&
+      !stagedAsAttachment &&
+      !composerTextMatches(currentInput, pendingPromptText)
+    ) {
       doneWithError(
         `chatgpt send could not be confirmed; composer ${getInputText(currentInput).trim() ? 'changed' : 'cleared'} before a matching user turn appeared`,
         activeAdapter.provider,
@@ -1140,7 +1144,7 @@ class InactiveSendOperationError extends Error {
     }
     if (!allowComposerRestore && sendStarted(activeAdapter)) return liveInput;
     if (composerTextMatches(liveInput, pendingPromptText)) return liveInput;
-    if (stagedAsAttachment && countComposerAttachments(liveInput) > preFillAttachmentBaseline) {
+    if (stagedAsAttachment && countComposerAttachments(liveInput) > 0) {
       return liveInput;
     }
     if (getInputText(liveInput).trim()) {
@@ -1187,15 +1191,26 @@ class InactiveSendOperationError extends Error {
     assertCanMutate();
 
     if (input instanceof HTMLTextAreaElement || input instanceof HTMLInputElement) {
-      const inputPrototype = input instanceof HTMLTextAreaElement
-        ? window.HTMLTextAreaElement.prototype
-        : window.HTMLInputElement.prototype;
-      const setter = Object.getOwnPropertyDescriptor(inputPrototype, 'value')?.set;
-      if (setter) setter.call(input, text);
-      else input.value = text;
-      assertCanMutate();
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      assertCanMutate();
+      const writeNativeInput = (value: string) => {
+        const inputPrototype = input instanceof HTMLTextAreaElement
+          ? window.HTMLTextAreaElement.prototype
+          : window.HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(inputPrototype, 'value')?.set;
+        if (setter) setter.call(input, value);
+        else input.value = value;
+        assertCanMutate();
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        assertCanMutate();
+      };
+      if (
+        adapter &&
+        PROMPT_TXT_ATTACHMENT_PROVIDERS.has(adapter.provider) &&
+        splitGeminiPromptForAttachment(text) &&
+        (await tryAttachPromptTextFile(el, text, writeNativeInput, assertCanMutate))
+      ) {
+        return;
+      }
+      writeNativeInput(text);
     } else {
       assertCanMutate();
       const selectAllInEditor = () => {
@@ -1262,54 +1277,31 @@ class InactiveSendOperationError extends Error {
     // frozen seed still names the ProseMirror strategy, so route a live textarea through React's
     // native value setter instead of trying to paste/replace DOM children inside it.
     if (el instanceof HTMLTextAreaElement) {
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
-      assertCanMutate();
-      if (setter) setter.call(el, text);
-      else el.value = text;
-      assertCanMutate();
-      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
-      assertCanMutate();
+      const writeGrokTextarea = (value: string) => {
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+        assertCanMutate();
+        if (setter) setter.call(el, value);
+        else el.value = value;
+        assertCanMutate();
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }));
+        assertCanMutate();
+      };
+      if (
+        adapter &&
+        PROMPT_TXT_ATTACHMENT_PROVIDERS.has(adapter.provider) &&
+        splitGeminiPromptForAttachment(text) &&
+        (await tryAttachPromptTextFile(editor, text, writeGrokTextarea, assertCanMutate))
+      ) {
+        return;
+      }
+      writeGrokTextarea(text);
       return;
     }
 
-    const baselineAttachments = countComposerAttachments(editor);
-    try {
-      tryFocus(editor, 'prosemirror paste');
-      assertCanMutate();
-      const selection = window.getSelection();
-      if (!selection) throw new InputInjectionError('selection unavailable');
-      const range = document.createRange();
-      range.selectNodeContents(editor);
-      selection.removeAllRanges();
-      selection.addRange(range);
-
-      const dt = new DataTransfer();
-      dt.setData('text/plain', text);
-      const pasteEvent = new ClipboardEvent('paste', {
-        clipboardData: dt,
-        bubbles: true,
-        cancelable: true,
-      });
-      assertCanMutate();
-      editor.dispatchEvent(pasteEvent);
-      assertCanMutate();
-      await Promise.resolve();
-      assertCanMutate();
-    } catch (error) {
-      if (error instanceof ChallengeActiveError) throw error;
-      logEngine(`prosemirror synthetic paste failed: ${errorMessage(error)}`);
-    }
-
-    assertCanMutate();
-    // Long pastes on ChatGPT/Kimi/Claude may be converted natively into a TXT/document
-    // attachment chip while leaving the text editor empty. Treat that as landed and do not
-    // duplicate the prompt into the text editor via fallbacks.
-    if (countComposerAttachments(editor) > baselineAttachments) {
-      return;
-    }
-    if (!composerTextMatches(editor, text)) {
+    const writeProseMirrorText = async (value: string) => {
+      const baselineAttachments = countComposerAttachments(editor);
       try {
-        tryFocus(editor, 'prosemirror insertText fallback');
+        tryFocus(editor, 'prosemirror paste');
         assertCanMutate();
         const selection = window.getSelection();
         if (!selection) throw new InputInjectionError('selection unavailable');
@@ -1317,31 +1309,77 @@ class InactiveSendOperationError extends Error {
         range.selectNodeContents(editor);
         selection.removeAllRanges();
         selection.addRange(range);
+
+        const dt = new DataTransfer();
+        dt.setData('text/plain', value);
+        const pasteEvent = new ClipboardEvent('paste', {
+          clipboardData: dt,
+          bubbles: true,
+          cancelable: true,
+        });
         assertCanMutate();
-        const inserted = execInsertText(text);
+        editor.dispatchEvent(pasteEvent);
         assertCanMutate();
-        if (inserted) {
-          editor.dispatchEvent(new Event('input', { bubbles: true }));
-          assertCanMutate();
-          await Promise.resolve();
-          assertCanMutate();
-        }
+        await Promise.resolve();
+        assertCanMutate();
       } catch (error) {
         if (error instanceof ChallengeActiveError) throw error;
-        logEngine(`prosemirror insertText fallback failed: ${errorMessage(error)}`);
+        logEngine(`prosemirror synthetic paste failed: ${errorMessage(error)}`);
       }
-    }
 
-    assertCanMutate();
-    if (!composerTextMatches(editor, text)) {
       assertCanMutate();
-      editor.replaceChildren();
-      const p = document.createElement('p');
-      p.textContent = text;
-      editor.appendChild(p);
-      editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+      // Long pastes on ChatGPT/Kimi/Claude may be converted natively into a TXT/document
+      // attachment chip while leaving the text editor empty. Treat that as landed and do not
+      // duplicate the prompt into the text editor via fallbacks.
+      if (countComposerAttachments(editor) > baselineAttachments) {
+        return;
+      }
+      if (!composerTextMatches(editor, value)) {
+        try {
+          tryFocus(editor, 'prosemirror insertText fallback');
+          assertCanMutate();
+          const selection = window.getSelection();
+          if (!selection) throw new InputInjectionError('selection unavailable');
+          const range = document.createRange();
+          range.selectNodeContents(editor);
+          selection.removeAllRanges();
+          selection.addRange(range);
+          assertCanMutate();
+          const inserted = execInsertText(value);
+          assertCanMutate();
+          if (inserted) {
+            editor.dispatchEvent(new Event('input', { bubbles: true }));
+            assertCanMutate();
+            await Promise.resolve();
+            assertCanMutate();
+          }
+        } catch (error) {
+          if (error instanceof ChallengeActiveError) throw error;
+          logEngine(`prosemirror insertText fallback failed: ${errorMessage(error)}`);
+        }
+      }
+
       assertCanMutate();
+      if (!composerTextMatches(editor, value)) {
+        assertCanMutate();
+        editor.replaceChildren();
+        const p = document.createElement('p');
+        p.textContent = value;
+        editor.appendChild(p);
+        editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: value }));
+        assertCanMutate();
+      }
+    };
+
+    if (
+      adapter &&
+      PROMPT_TXT_ATTACHMENT_PROVIDERS.has(adapter.provider) &&
+      splitGeminiPromptForAttachment(text) &&
+      (await tryAttachPromptTextFile(editor, text, writeProseMirrorText, assertCanMutate))
+    ) {
+      return;
     }
+    return writeProseMirrorText(text);
   }
 
   const GEMINI_TXT_ATTACHMENT_THRESHOLD_CHARS = 500;
@@ -1449,65 +1487,154 @@ class InactiveSendOperationError extends Error {
     });
   }
 
-  async function tryAttachGeminiTextFile(
+  const PROMPT_TXT_ATTACHMENT_PROVIDERS: ReadonlySet<AIProvider> = new Set([
+    'gemini',
+    'wenxin',
+    'deepseek',
+    'grok',
+    'kimi',
+    'doubao',
+    'chatgpt',
+  ]);
+
+  async function waitForComposerAttachmentIncrease(
+    editor: Element,
+    baseline: number,
+    assertCanMutate: ChallengeMutationGuard,
+    timeoutMs = 1_200,
+  ): Promise<boolean> {
+    for (let waited = 0; waited < timeoutMs; waited += 150) {
+      await waitBrief(150);
+      assertCanMutate();
+      if (countComposerAttachments(editor) > baseline) return true;
+    }
+    return countComposerAttachments(editor) > baseline;
+  }
+
+  const ATTACHMENT_UPLOADING_TEXT_RE =
+    /上传中|上傳中|正在上传|正在上傳|等待解析|解析中|处理中|處理中|uploading|parsing|^\d{1,3}%$/i;
+
+  function hasPendingPromptTextAttachment(container: Element, editor: Element, filename: string): boolean {
+    const target = filename.toLowerCase();
+    const stem = target.replace(/\.txt$/i, '');
+    try {
+      for (const el of Array.from(container.querySelectorAll('div, span, button, p, a'))) {
+        if (el === editor || editor.contains(el) || el.contains(editor)) continue;
+        const label = (el.textContent ?? '').trim().toLowerCase();
+        if (label.length > 0 && label.length <= 120 && (label.includes(target) || (stem && label.includes(stem)))) {
+          return true;
+        }
+      }
+    } catch {
+      // Ignore query errors in minimal DOM shims.
+    }
+    return false;
+  }
+
+  function isComposerAttachmentUploading(container: Element, editor: Element): boolean {
+    try {
+      const spinner = container.querySelector?.(
+        'mat-progress-spinner, [role="progressbar"], [class*="uploading"], [class*="loading"]',
+      );
+      if (spinner && spinner !== editor && !editor.contains(spinner)) return true;
+      for (const el of Array.from(container.querySelectorAll('div, span, button, p'))) {
+        if (el === editor || editor.contains(el) || el.contains(editor)) continue;
+        const label = (el.textContent ?? '').trim();
+        if (label.length > 0 && label.length <= 80 && ATTACHMENT_UPLOADING_TEXT_RE.test(label)) {
+          return true;
+        }
+      }
+    } catch {
+      // Ignore query errors in minimal DOM shims.
+    }
+    return false;
+  }
+
+  async function tryAttachPromptTextFile(
     editor: HTMLElement,
     text: string,
+    writeComposerText: (composerText: string) => void | Promise<void>,
     assertCanMutate: ChallengeMutationGuard,
   ): Promise<boolean> {
-    if (adapter?.provider !== 'gemini') return false;
+    if (!adapter || !PROMPT_TXT_ATTACHMENT_PROVIDERS.has(adapter.provider)) return false;
     const split = splitGeminiPromptForAttachment(text);
     if (!split) return false;
-    const dt = createTextFileDataTransfer(split.attachmentText, split.filename);
-    if (!dt) return false;
 
     const baseline = countComposerAttachments(editor);
-    const closest = (editor as Element & { closest?: (s: string) => Element | null }).closest;
-    const dropContainer =
-      typeof closest === 'function'
-        ? closest.call(editor, 'input-container, .input-area-container, form') ?? editor
-        : editor;
+    const dropContainer = resolveComposerContainer(editor) ?? editor;
+    const reusedExisting = hasPendingPromptTextAttachment(dropContainer, editor, split.filename);
 
-    assertCanMutate();
-    dispatchFileDrop(dropContainer, dt);
-    await waitBrief(300);
-    assertCanMutate();
+    let attached = reusedExisting;
+    if (!attached) {
+      const dt = createTextFileDataTransfer(split.attachmentText, split.filename);
+      if (!dt) return false;
 
-    if (countComposerAttachments(editor) <= baseline && dropContainer !== editor) {
-      const dt2 = createTextFileDataTransfer(split.attachmentText, split.filename);
-      if (dt2) {
-        dispatchFileDrop(editor, dt2);
-        await waitBrief(300);
-        assertCanMutate();
+      assertCanMutate();
+      dispatchFileDrop(dropContainer, dt);
+      attached = await waitForComposerAttachmentIncrease(editor, baseline, assertCanMutate, 1_200);
+
+      if (!attached && dropContainer !== editor) {
+        const dt2 = createTextFileDataTransfer(split.attachmentText, split.filename);
+        if (dt2) {
+          dispatchFileDrop(editor, dt2);
+          attached = await waitForComposerAttachmentIncrease(editor, baseline, assertCanMutate, 1_000);
+        }
       }
-    }
 
-    if (countComposerAttachments(editor) <= baseline && typeof ClipboardEvent === 'function') {
-      const dt3 = createTextFileDataTransfer(split.attachmentText, split.filename);
-      if (dt3) {
-        try {
-          editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt3 }));
-          await waitBrief(300);
-          assertCanMutate();
-        } catch {
-          // Ignore if ClipboardEvent constructor rejects custom clipboardData.
+      if (!attached && typeof ClipboardEvent === 'function') {
+        const dt3 = createTextFileDataTransfer(split.attachmentText, split.filename);
+        if (dt3) {
+          try {
+            editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt3 }));
+            attached = await waitForComposerAttachmentIncrease(editor, baseline, assertCanMutate, 1_000);
+          } catch {
+            // Ignore if ClipboardEvent constructor rejects custom clipboardData.
+          }
+        }
+      }
+
+      if (!attached) {
+        const fileInput =
+          (dropContainer.querySelector?.('input[type="file"]') ??
+            document.querySelector('input[type="file"]')) as HTMLInputElement | null;
+        const dt4 = fileInput ? createTextFileDataTransfer(split.attachmentText, split.filename) : null;
+        if (fileInput && dt4) {
+          try {
+            fileInput.files = dt4.files;
+            fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+            attached = await waitForComposerAttachmentIncrease(editor, baseline, assertCanMutate, 1_200);
+          } catch {
+            // Ignore if browser rejects synthetic file input assignment.
+          }
         }
       }
     }
 
-    if (countComposerAttachments(editor) <= baseline) return false;
+    if (!attached) return false;
 
-    writeQuillParagraphs(editor, split.composerText, assertCanMutate);
+    await writeComposerText(split.composerText);
 
-    // Wait briefly for Gemini to finish uploading the TXT attachment and enable the Send button.
+    // Wait for the provider to finish uploading/parsing the TXT attachment and enable the Send button.
     const activeAdapter = adapter;
-    for (let waited = 0; waited < 6_000; waited += 200) {
+    const maxWaitMs = activeAdapter?.provider === 'gemini' ? 6_000 : 15_000;
+    for (let waited = 0; waited < maxWaitMs; waited += 200) {
       assertCanMutate();
       const sendBtn = activeAdapter ? querySendButton(activeAdapter, editor) : null;
-      const spinner = dropContainer.querySelector?.('mat-progress-spinner, [role="progressbar"]');
-      if (sendBtn && !isElementDisabled(sendBtn) && !spinner) break;
+      const uploading = isComposerAttachmentUploading(dropContainer, editor);
+      if (sendBtn && !isElementDisabled(sendBtn) && !uploading) {
+        await waitBrief(250);
+        assertCanMutate();
+        if (!isComposerAttachmentUploading(dropContainer, editor)) break;
+      }
       await waitBrief(200);
     }
-    return countComposerAttachments(editor) > baseline;
+    const stillPresent = reusedExisting
+      ? hasPendingPromptTextAttachment(dropContainer, editor, split.filename) || countComposerAttachments(editor) > 0
+      : countComposerAttachments(editor) > baseline;
+    if (stillPresent) {
+      stagedAsAttachment = true;
+    }
+    return stillPresent;
   }
 
   async function quillAngularInput(el: Element, text: string, assertCanMutate: ChallengeMutationGuard) {
@@ -1518,7 +1645,14 @@ class InactiveSendOperationError extends Error {
     // Trusted-Types-safe clear: Gemini enforces Trusted Types (CSP), under which ANY innerHTML
     // assignment — even '' — throws "requires 'TrustedHTML' assignment". replaceChildren() removes
     // all children with no HTML parsing, so it never trips Trusted Types.
-    if (await tryAttachGeminiTextFile(editor, text, assertCanMutate)) {
+    if (
+      await tryAttachPromptTextFile(
+        editor,
+        text,
+        (composerText) => writeQuillParagraphs(editor, composerText, assertCanMutate),
+        assertCanMutate,
+      )
+    ) {
       return;
     }
     writeQuillParagraphs(editor, text, assertCanMutate);
@@ -2306,13 +2440,44 @@ class InactiveSendOperationError extends Error {
     '[class*="pasted-text"]',
   ].join(', ');
 
-  function countComposerAttachments(input: Element | null): number {
-    if (!input) return 0;
-    const container =
-      input.closest('input-container, .input-area-container, form, .chat-editor, #chat-box, [data-testid="chat-input"]') ??
+  const COMPOSER_HISTORY_STOP_SELECTORS: Partial<Record<AIProvider, string>> = {
+    wenxin:
+      '.conversation-flow-answer-container, .cs-answer-container, .cosd-markdown-content, [class*="conversation-flow"]',
+    deepseek: '.ds-markdown, .ds-message',
+    grok: '[data-testid="assistant-message"], .response-content-markdown, .message-bubble.assistant',
+    kimi: '.segment-assistant, .segment-user',
+    doubao:
+      '[data-testid="receive_message"], [data-testid="send_message"], [data-testid="message_text_content"], .flow-markdown-body',
+  };
+
+  function resolveComposerContainer(input: Element | null): Element | null {
+    if (!input) return null;
+    const historySelector = adapter ? COMPOSER_HISTORY_STOP_SELECTORS[adapter.provider] : undefined;
+    if (historySelector) {
+      let current: Element | null = input.parentElement;
+      let best: Element | null = current;
+      for (let depth = 0; depth < 6 && current; depth += 1) {
+        const tag = current.tagName?.toUpperCase();
+        if (tag === 'BODY' || tag === 'HTML' || tag === 'MAIN') break;
+        const containsHistory = Boolean(current.querySelector?.(historySelector));
+        if (containsHistory) break;
+        best = current;
+        current = current.parentElement;
+      }
+      if (best) return best;
+    }
+    return (
+      input.closest(
+        'input-container, .input-area-container, .ci-container, [class*="chat-input"], [class*="input-wrapper"], form, .chat-editor, #chat-box, [data-testid="chat-input"]',
+      ) ??
       input.parentElement?.parentElement ??
-      input.parentElement;
-    if (!container) return 0;
+      input.parentElement
+    );
+  }
+
+  function countComposerAttachments(input: Element | null): number {
+    const container = resolveComposerContainer(input);
+    if (!input || !container) return 0;
     const matched = new Set<Element>();
     try {
       for (const node of Array.from(container.querySelectorAll(COMPOSER_ATTACHMENT_SELECTORS))) {
@@ -2323,13 +2488,13 @@ class InactiveSendOperationError extends Error {
     }
     // Also detect generic TXT/document attachment chips rendered inside the composer (e.g. Kimi "TXT 6.85 KB", ChatGPT "粘贴的文本").
     try {
-      for (const el of Array.from(container.querySelectorAll('div, span, button'))) {
+      for (const el of Array.from(container.querySelectorAll('div, span, button, p, a'))) {
         if (el === input || input.contains(el) || el.contains(input)) continue;
         const label = (el.textContent ?? '').trim();
         if (label.length > 0 && label.length <= 120) {
           if (
             /\bTXT\b\s*\d+(\.\d+)?\s*(B|KB|MB)\b/i.test(label) ||
-            /(?:prompt-context|discussion-history)\.txt/i.test(label) ||
+            /(?:prompt-context|discussion-history)(?:\.txt)?/i.test(label) ||
             /粘贴的文本|貼上的文字|Pasted\s+text|在文本框中显示|在文字框中顯示|Show\s+in\s+text\s*box|テキストボックスに表示|Im\s+Textfeld\s+anzeigen/i.test(
               label,
             )
