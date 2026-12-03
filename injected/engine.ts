@@ -312,6 +312,8 @@ class InactiveSendOperationError extends Error {
   let chatGptPreSendArticleCount = 0;
   let preFillAttachmentBaseline = 0;
   let stagedAsAttachment = false;
+  let lastAttachedFilename = '';
+  let lastAttachedText = '';
   let activeChatGptUserTurnAnchor: Element | null = null;
   let chatGptPreSendUserTurns: Element[] = [];
   // True after this wait has adopted a post-baseline user turn, even if that node later detaches.
@@ -1560,9 +1562,28 @@ class InactiveSendOperationError extends Error {
     const split = splitGeminiPromptForAttachment(text);
     if (!split) return false;
 
-    const baseline = countComposerAttachments(editor);
+    let baseline = countComposerAttachments(editor);
     const dropContainer = resolveComposerContainer(editor) ?? editor;
-    const reusedExisting = hasPendingPromptTextAttachment(dropContainer, editor, split.filename);
+    const hasExistingSameName = hasPendingPromptTextAttachment(dropContainer, editor, split.filename);
+    const reusedExisting =
+      hasExistingSameName && lastAttachedFilename === split.filename && lastAttachedText === split.attachmentText;
+
+    if (hasExistingSameName && !reusedExisting) {
+      // Stale attachment left over from an earlier skipped round: try clearing it before uploading the new round.
+      try {
+        const removeBtn = dropContainer.querySelector?.(
+          '[aria-label*="Remove"], [aria-label*="Delete"], [aria-label*="删除"], [aria-label*="移除"], [class*="file"] [class*="close"], [class*="attachment"] [class*="close"]',
+        );
+        if (removeBtn && removeBtn !== editor && !editor.contains(removeBtn)) {
+          clickElement(removeBtn, 'stale attachment remove');
+          await waitBrief(200);
+          assertCanMutate();
+          baseline = countComposerAttachments(editor);
+        }
+      } catch {
+        // Best-effort stale attachment cleanup.
+      }
+    }
 
     let attached = reusedExisting;
     if (!attached) {
@@ -1628,8 +1649,9 @@ class InactiveSendOperationError extends Error {
     for (let waited = 0; waited < maxWaitMs; waited += 200) {
       assertCanMutate();
       const sendBtn = activeAdapter ? querySendButton(activeAdapter, editor) : null;
+      const sendReady = sendBtn ? !isElementDisabled(sendBtn) : activeAdapter?.sendStrategy === 'enter';
       const uploading = isComposerAttachmentUploading(dropContainer, editor);
-      if (sendBtn && !isElementDisabled(sendBtn) && !uploading) {
+      if (sendReady && !uploading) {
         await waitBrief(250);
         assertCanMutate();
         if (!isComposerAttachmentUploading(dropContainer, editor)) break;
@@ -1641,6 +1663,8 @@ class InactiveSendOperationError extends Error {
       : countComposerAttachments(editor) > baseline;
     if (stillPresent) {
       stagedAsAttachment = true;
+      lastAttachedFilename = split.filename;
+      lastAttachedText = split.attachmentText;
     }
     return stillPresent;
   }
@@ -1654,12 +1678,15 @@ class InactiveSendOperationError extends Error {
     // assignment — even '' — throws "requires 'TrustedHTML' assignment". replaceChildren() removes
     // all children with no HTML parsing, so it never trips Trusted Types.
     if (
-      await tryAttachPromptTextFile(
+      adapter &&
+      PROMPT_TXT_ATTACHMENT_PROVIDERS.has(adapter.provider) &&
+      splitGeminiPromptForAttachment(text) &&
+      (await tryAttachPromptTextFile(
         editor,
         text,
         (composerText) => writeQuillParagraphs(editor, composerText, assertCanMutate),
         assertCanMutate,
-      )
+      ))
     ) {
       return;
     }

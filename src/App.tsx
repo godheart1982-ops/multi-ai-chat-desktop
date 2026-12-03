@@ -175,21 +175,47 @@ function conversationMessages(messages: readonly Bubble[]): ConversationSessionM
   }));
 }
 
-function persistConversationSessions(sessions: readonly ConversationSession[]): ConversationSession[] {
-  const normalized = normalizeConversationSessions(sessions);
-  const serialized = JSON.stringify(normalized);
+const CONVERSATION_SAVE_DEBOUNCE_MS = 250;
+let pendingConversationSave: ConversationSession[] | null = null;
+let conversationSaveTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
+let conversationSaveInFlight = false;
+
+function drainConversationSaveQueue(): void {
+  if (conversationSaveInFlight || !pendingConversationSave) return;
+  const batch = pendingConversationSave;
+  pendingConversationSave = null;
+  conversationSaveInFlight = true;
+  const serialized = JSON.stringify(batch);
   void Promise.resolve()
     .then(() => host.conversations.save(serialized))
     .catch(() => {
-      const result = saveConversationSessionsWithQuotaRecovery(normalized);
+      const result = saveConversationSessionsWithQuotaRecovery(batch);
       if (!result.saved) {
         recordEventLog({
           kind: 'workflow-error',
           summary: 'Conversation history save failed; recent messages may be lost on restart',
-          detail: { sessions: normalized.length, reason: result.reason ?? 'unknown' },
+          detail: { sessions: batch.length, reason: result.reason ?? 'unknown' },
         });
       }
+    })
+    .finally(() => {
+      conversationSaveInFlight = false;
+      if (pendingConversationSave) {
+        drainConversationSaveQueue();
+      }
     });
+}
+
+function persistConversationSessions(sessions: readonly ConversationSession[]): ConversationSession[] {
+  const normalized = normalizeConversationSessions(sessions);
+  pendingConversationSave = normalized;
+  if (conversationSaveTimer !== undefined) {
+    globalThis.clearTimeout(conversationSaveTimer);
+  }
+  conversationSaveTimer = globalThis.setTimeout(() => {
+    conversationSaveTimer = undefined;
+    drainConversationSaveQueue();
+  }, CONVERSATION_SAVE_DEBOUNCE_MS);
   return normalized;
 }
 
@@ -373,6 +399,7 @@ export default function App() {
   const pendingRestore = useRef<Set<AIProvider>>(new Set());
   const dragStartFocusPaneWidth = useRef(defaultSettings().focusPaneWidth);
   const activeResponses = useRef(new Map<AIProvider, ActiveProviderResponse>());
+  const retriedRefusalProviders = useRef(new Set<AIProvider>());
   const replayContextSessionRef = useRef<string | undefined>(
     initialConversation.active.messages.length > 0 ? initialConversation.active.id : undefined,
   );
@@ -806,6 +833,7 @@ export default function App() {
           provider,
           createActiveProviderResponse(provider, typeof payload?.label === 'string' ? payload.label : undefined),
         );
+        retriedRefusalProviders.current.delete(provider);
         setProcessTrace((current) => (current ? reduceProcessTraceEvent(current, message, localeRef.current) : current));
         const now = Date.now();
         const refreshedLock = refreshManualLockOnRoleAssignment(manualFocusLockRef.current, now, {
@@ -906,10 +934,16 @@ export default function App() {
       if (message.action === 'RESPONSE_DONE' && isGeminiTransientRefusal(message.provider, content)) {
         const failedId = active.id;
         setMessages((current) => current.filter((bubble) => bubble.id !== failedId));
-        activeResponses.current.set(message.provider, {
-          ...active,
-          id: createConversationMessageId('ai'),
-        });
+        if (!retriedRefusalProviders.current.has(message.provider)) {
+          retriedRefusalProviders.current.add(message.provider);
+          activeResponses.current.set(message.provider, {
+            ...active,
+            id: createConversationMessageId('ai'),
+          });
+        } else {
+          retriedRefusalProviders.current.delete(message.provider);
+          activeResponses.current.delete(message.provider);
+        }
         return;
       }
       setMessages((current) => {
@@ -938,6 +972,7 @@ export default function App() {
       });
       if (message.action === 'RESPONSE_DONE') {
         activeResponses.current.delete(message.provider);
+        retriedRefusalProviders.current.delete(message.provider);
       }
     };
 

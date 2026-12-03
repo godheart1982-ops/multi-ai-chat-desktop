@@ -1,3 +1,5 @@
+use tauri::Manager;
+
 mod adapters;
 mod bridge;
 mod conversations;
@@ -25,6 +27,18 @@ pub fn run() {
                 }
             });
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() == "main"
+                && matches!(event, tauri::WindowEvent::CloseRequested { .. })
+            {
+                let app = window.app_handle();
+                for (label, webview) in app.webviews() {
+                    if label != "main" {
+                        let _ = webview.close();
+                    }
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             webviews::provider_open,

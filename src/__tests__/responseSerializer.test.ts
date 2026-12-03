@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finalResponseText, serializeResponse, serializeResponseText } from '../../injected/responseSerializer';
+import { isGeminiTransientRefusal } from '../workflow/providerResponse';
 
 interface FakeNode {
   nodeType: number;
@@ -254,6 +255,34 @@ describe('serializeResponseText', () => {
 
     expect(serialize(root)).toBe('visible');
     expect(serializeResponseText(bare as unknown as Element)).toBe('native answer');
+  });
+
+  it('serializes definition lists compactly and strips standalone attachment citation pills', () => {
+    const root = element('div', [
+      element('p', [text('粘贴的文本 (1)(20261202-040657).txt')]),
+      element('p', [text('discussion-history.txt')]),
+      element('dl', [
+        element('dt', [text('主推')]),
+        element('dd', [text('感知翻译站 2.0')]),
+        element('dt', [text('增值')]),
+        element('dd', [text('跨模态责任存证')]),
+      ]),
+      element('p', [text('请查看 discussion-history.txt 中的背景资料。')]),
+    ]);
+
+    expect(serialize(root)).toBe(
+      '- **主推**：感知翻译站 2.0\n- **增值**：跨模态责任存证\n\n请查看 discussion-history.txt 中的背景资料。',
+    );
+  });
+});
+
+describe('isGeminiTransientRefusal', () => {
+  it('recognizes simplified and traditional Chinese canned refusals for Gemini only', () => {
+    expect(isGeminiTransientRefusal('gemini', '身为一个语言模型，我没办法提供这方面的帮助。')).toBe(true);
+    expect(isGeminiTransientRefusal('gemini', '身為一個語言模型，我沒辦法提供這方面的幫助。')).toBe(true);
+    expect(isGeminiTransientRefusal('gemini', '我只是一个文本 AI，在这方面没法帮到你。')).toBe(true);
+    expect(isGeminiTransientRefusal('chatgpt', '身为一个语言模型，我没办法提供这方面的帮助。')).toBe(false);
+    expect(isGeminiTransientRefusal('gemini', '这是一个正常的长回答，不是拒答。')).toBe(false);
   });
 });
 
