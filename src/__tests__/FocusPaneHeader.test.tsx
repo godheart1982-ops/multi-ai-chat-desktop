@@ -152,6 +152,18 @@ describe('FocusPane provider header', () => {
     expect(html).not.toContain('role="button"');
   });
 
+  it('renders one tab per AI above the stage instead of a card grid below it', () => {
+    const html = renderFocusPane({
+      presentation: setProviderPresentation(defaultPresentation(), 'chatgpt', 'center'),
+    });
+
+    expect(html).toContain('ai-sister-connection-grid flex flex-wrap items-stretch gap-1');
+    // 标签页条自己不再横向滚动：宽度不够时换行，而不是藏起后面的 AI。
+    expect(html).toContain('ai-sister-connections mb-3 shrink-0 rounded-md');
+    expect(html).not.toContain('grid-cols-4');
+    expect(html.indexOf('id="provider-connections-title"')).toBeLessThan(html.indexOf('ai-sister-focus-stage'));
+  });
+
   it('shows Meta AI only when it replaces the selected standby provider', () => {
     const html = renderFocusPane({
       activeProviders: ['chatgpt', 'claude', 'gemini', 'meta'],
@@ -181,6 +193,15 @@ describe('FocusPane provider header', () => {
     expect(html).toContain('aria-label="Claude: Ready · Currently reading"');
     expect(html).toContain('title="Claude: Ready · Currently reading"');
     expect(html).not.toContain('aria-label="ChatGPT: Ready · Currently reading"');
+  });
+
+  it('offers a one-click reload on a card that is still checking, and never on a ready one', () => {
+    const html = renderFocusPane({ stateOverrides: { claude: { dom: 'unknown' } } });
+
+    expect(html).toContain('aria-label="Claude: Checking…"');
+    expect(html).toContain('aria-label="Claude: Reload"');
+    expect(html).toContain('aria-label="ChatGPT: Ready"');
+    expect(html).not.toContain('aria-label="ChatGPT: Reload"');
   });
 
   it('exposes the explicit recovery action for an expired Grok bridge', () => {

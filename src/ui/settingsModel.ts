@@ -33,7 +33,7 @@ export interface AppSettings {
   settingsSchemaVersion: number;
   language: LanguageSetting;
   responseLanguage: ResponseLanguageSetting;
-  theme: 'light' | 'dark' | 'ai-sister';
+  theme: 'light' | 'dark' | 'ai-sister' | 'system';
   fontSize: number;
   layoutMode: 'focus';
   focusPaneWidth: number;
@@ -118,15 +118,24 @@ function roundtableRoundsValue(value: unknown): RoundtableRoundCount {
 }
 
 function theme(value: unknown, fallback: AppSettings['theme']): AppSettings['theme'] {
-  return value === 'light' || value === 'dark' || value === 'ai-sister' ? value : fallback;
+  return value === 'light' || value === 'dark' || value === 'ai-sister' || value === 'system' ? value : fallback;
+}
+
+// 「跟隨系統」只有在系統本身是深色時才套用深色；AI-Sister 主題一律深色。
+export function resolvesToDarkTheme(theme: AppSettings['theme'], prefersDark: boolean): boolean {
+  return theme === 'dark' || theme === 'ai-sister' || (theme === 'system' && prefersDark);
 }
 
 export const DEFAULT_FONT_SIZE = 16;
-// 下限 10px，避免 UI 縮到無法操作；依需求不限制上限。
+// 下限 10px，避免 UI 縮到無法操作。
 export const MIN_FONT_SIZE = 10;
+// 上限 28px：再大就會讓工具列與對話區在一般視窗寬度下擠到無法操作；
+// 設定值與舊存檔都會被夾回這個範圍。
+export const MAX_FONT_SIZE = 28;
 
 function fontSize(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= MIN_FONT_SIZE ? value : DEFAULT_FONT_SIZE;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < MIN_FONT_SIZE) return DEFAULT_FONT_SIZE;
+  return Math.min(value, MAX_FONT_SIZE);
 }
 
 function columnWidths(value: unknown, fallback: ColumnWidths): ColumnWidths {

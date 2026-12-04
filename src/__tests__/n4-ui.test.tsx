@@ -143,13 +143,16 @@ describe('N4 preset catalog', () => {
     expect(renderToStaticMarkup(tree)).not.toContain('raw controls');
   });
 
-  it('uses a two-column compact layout inside the workflow sidebar', () => {
+  it('collapses the sidebar catalog into one row of pills so the provider page keeps its height', () => {
     const html = renderToStaticMarkup(
       <PresetCatalog mode="free" onSelectPreset={vi.fn()} locale="en" layout="sidebar" />,
     );
 
-    expect(html).toContain('grid-cols-2');
-    expect(html).toContain('min-h-12');
+    expect(html).toContain('flex flex-wrap gap-1.5');
+    expect(html).not.toContain('grid-cols-2');
+    expect(html).not.toContain('min-h-12');
+    // The time estimate moves into the tooltip instead of taking a second line.
+    expect(html).toContain('&lt; 1 min');
   });
 
   it('shows live readiness before the user selects a workflow', () => {

@@ -10,6 +10,7 @@ import {
   activeProviderReplacements,
   type AppSettings,
   DEFAULT_FONT_SIZE,
+  MAX_FONT_SIZE,
   MIN_FONT_SIZE,
   normalizeSettings,
 } from './settingsModel';
@@ -431,6 +432,7 @@ export function SettingsModal({
                   onChange={(event) => updateDraft({ theme: event.target.value as AppSettings['theme'] })}
                   className="w-full border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-1.5 text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:border-sky-500 dark:focus:border-sky-600"
                 >
+                  <option value="system">{t('settings.themeSystem')}</option>
                   <option value="light">{t('settings.themeLight')}</option>
                   <option value="dark">{t('settings.themeDark')}</option>
                   <option value="ai-sister">{t('settings.themeAiSister')}</option>
@@ -444,13 +446,14 @@ export function SettingsModal({
                 <input
                   type="number"
                   min={MIN_FONT_SIZE}
+                  max={MAX_FONT_SIZE}
                   step={1}
                   value={fontSizeText ?? String(draft.fontSize)}
                   onChange={(event) => {
                     const text = event.target.value;
                     setFontSizeText(text);
                     const value = Number(text);
-                    if (Number.isFinite(value) && value >= MIN_FONT_SIZE) scheduleFontSizeUpdate(value);
+                    if (Number.isFinite(value) && value >= MIN_FONT_SIZE) scheduleFontSizeUpdate(Math.min(value, MAX_FONT_SIZE));
                   }}
                   onBlur={() => setFontSizeText(undefined)}
                   className="w-full border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-2 py-1.5 text-sm text-zinc-900 dark:text-zinc-100 outline-none focus:border-sky-500 dark:focus:border-sky-600"

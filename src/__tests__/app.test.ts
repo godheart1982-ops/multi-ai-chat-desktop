@@ -21,6 +21,8 @@ import App, { ChatArea, ChatMessage, presentationHiddenProvidersForCenterSurface
 import { I18nProvider } from '../i18n/context';
 import { applyCenterHiddenCommands } from '../ui/presentationCommands';
 import { defaultPresentation, setProviderPresentation } from '../ui/presentation';
+import { groupTranscriptMessages } from '../ui/transcriptGroups';
+import { TranscriptOutline } from '../ui/TranscriptOutline';
 
 function state(provider: AIProvider, thinking = false): ProviderState {
   return {
@@ -79,6 +81,21 @@ describe('App workflow controls', () => {
     expect(html).toContain('AI-Sister Commemorative Edition');
     expect(html).toContain('app-shell');
   });
+
+  it('offers jump-to-top and jump-to-bottom controls on the transcript', () => {
+    const html = renderToStaticMarkup(createElement(I18nProvider, { language: 'en', children: createElement(App) }));
+
+    expect(html).toContain('aria-label="Back to top"');
+    expect(html).toContain('aria-label="Jump to bottom"');
+  });
+
+  it('renders a draggable sidebar resizer with a real hit area', () => {
+    const html = renderToStaticMarkup(createElement(I18nProvider, { language: 'en', children: createElement(App) }));
+
+    expect(html).toContain('aria-label="Resize conversation sidebar"');
+    expect(html).toContain('role="separator"');
+    expect(html).toContain('h-full w-full cursor-col-resize');
+  });
 });
 
 describe('ChatArea thinking indicator', () => {
@@ -116,6 +133,59 @@ describe('ChatArea thinking indicator', () => {
     expect(html).toContain('system content');
     expect(html).toContain('streaming');
     expect(html).not.toContain('Thinking…');
+  });
+});
+
+describe('transcript round outline', () => {
+  it('groups consecutive replies that share a round into one outline entry', () => {
+    const groups = groupTranscriptMessages([
+      { id: 'ai-1', role: 'ai', provider: 'chatgpt', content: 'round one a', final: true, modeRole: 'Round 1' },
+      { id: 'ai-2', role: 'ai', provider: 'claude', content: 'round one b', final: true, modeRole: 'Round 1' },
+      { id: 'ai-3', role: 'ai', provider: 'gemini', content: 'round two a', final: true, modeRole: 'Round 2' },
+    ]);
+
+    expect(groups.map((group) => [group.label, group.messages.length])).toEqual([['Round 1', 2], ['Round 2', 1]]);
+  });
+
+  it('renders one jump pill per round as a row above the transcript, not inside the scrolled content', () => {
+    const html = renderToStaticMarkup(
+      createElement(TranscriptOutline, {
+        entries: [{ index: 0, label: 'Round 1' }, { index: 1, label: 'Round 2' }],
+        locale: 'en',
+        onJump: vi.fn(),
+      }),
+    );
+
+    const outline = html.slice(html.indexOf('aria-label="Outline"'), html.indexOf('</nav>'));
+    expect(outline).toContain('>Round 1<');
+    expect(outline).toContain('>Round 2<');
+    expect(outline.match(/<button/g)?.length).toBe(2);
+    // 不再是滚动内容里的 sticky 悬浮条：不会压在消息上，也不会出现「没贴住顶部」的缝隙。
+    expect(html).not.toContain('sticky');
+  });
+
+  it('hides the outline when fewer than two rounds exist', () => {
+    expect(
+      renderToStaticMarkup(createElement(TranscriptOutline, { entries: [{ index: 0, label: 'Round 1' }], locale: 'en', onJump: vi.fn() })),
+    ).toBe('');
+    expect(renderToStaticMarkup(createElement(TranscriptOutline, { entries: [], locale: 'en', onJump: vi.fn() }))).toBe('');
+  });
+});
+
+describe('ChatArea per-reply actions', () => {
+
+  it('offers collapse and copy on every reply with content', () => {
+    const html = renderToStaticMarkup(
+      createElement(ChatArea, {
+        locale: 'en',
+        states: states(),
+        messages: [{ id: 'ai-1', role: 'ai', provider: 'chatgpt', content: 'copy me', final: true }],
+      }),
+    );
+
+    expect(html).toContain('aria-label="Collapse this reply"');
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('aria-label="Copy this reply"');
   });
 });
 

@@ -115,14 +115,30 @@ function harness(
     vi.mocked(useEffect).mockReset();
     return tree;
   };
-  const stage = () => render().props.children[0] as ReactElement<{
-    onOpenLogin: (provider: AIProvider) => Promise<void>;
-    activateProvider: (provider: AIProvider) => Promise<void>;
-  }>;
+  // 舞台与错误提示按 props 定位，而不是 children 下标：中间列改成「标签页在上、舞台在下」后，
+  // 下标已经不再对应固定元素。
+  const paneChildren = () => Children.toArray(render().props.children);
+  const stage = () => {
+    const element = paneChildren().find(
+      (child) => isValidElement(child) && typeof (child.props as { onOpenLogin?: unknown }).onOpenLogin === 'function',
+    );
+    if (!element) throw new Error('Focus stage was not rendered');
+    return element as ReactElement<{
+      onOpenLogin: (provider: AIProvider) => Promise<void>;
+      activateProvider: (provider: AIProvider) => Promise<void>;
+    }>;
+  };
+  const alert = () => {
+    const element = paneChildren().find(
+      (child) => isValidElement(child) && (child.props as { role?: string }).role === 'alert',
+    );
+    if (!element) throw new Error('Provider action alert was not rendered');
+    return element as ReactElement<{ children: ReactElement[] }>;
+  };
   const retry = () => {
-    const alert = render().props.children[1] as ReactElement<{ children: ReactElement[] }>;
-    expect(alert).toBeTruthy();
-    (alert.props.children[1] as ReactElement<{ onClick: () => void }>).props.onClick();
+    const element = alert();
+    expect(element).toBeTruthy();
+    (element.props.children[1] as ReactElement<{ onClick: () => void }>).props.onClick();
   };
   const clickStageButton = (label: string, moreMenuOpen = false) => {
     const element = stage();
@@ -159,7 +175,7 @@ function harness(
   };
   return {
     updatesAfterUnmount, unmount: () => { mounted = false; cleanup?.(); },
-    render, stage, retry, onOpenLogin, changeProviderPresentation, syncBounds, states, reportProvider,
+    render, stage, alert, retry, onOpenLogin, changeProviderPresentation, syncBounds, states, reportProvider,
     report: () => clickStageButton('Report', true),
     reload: () => clickStageButton('Reload', true),
     login: () => clickStageButton('Login'),
@@ -198,7 +214,7 @@ describe('FocusPane provider action failure recovery', () => {
     expect(ui.reportProvider).toHaveBeenCalledTimes(1);
     reject(new Error('report denied'));
     await vi.waitFor(() => expect(renderToStaticMarkup(ui.render())).toContain('role="alert"'));
-    const alert = ui.render().props.children[1] as ReactElement<{ children: ReactElement[] }>;
+    const alert = ui.alert();
     const retry = alert.props.children[1] as ReactElement<{ onClick: () => void }>;
     retry.props.onClick();
     retry.props.onClick();
@@ -272,7 +288,7 @@ describe('FocusPane provider action failure recovery', () => {
     reload.mockReturnValueOnce(retryPending);
     if (outcome === 'failure') {
       await vi.waitFor(() => expect(renderToStaticMarkup(ui.render())).toContain('role="alert"'));
-      const alert = ui.render().props.children[1] as ReactElement<{ children: ReactElement[] }>;
+      const alert = ui.alert();
       expect(alert).toBeTruthy();
       const click = (alert.props.children[1] as ReactElement<{ onClick: () => void }>).props.onClick;
       click(); click();
@@ -305,7 +321,7 @@ describe('FocusPane provider action failure recovery', () => {
     onOpenLogin.mockReturnValueOnce(retryPending);
     if (outcome === 'failure') {
       await vi.waitFor(() => expect(renderToStaticMarkup(ui.render())).toContain('role="alert"'));
-      const alert = ui.render().props.children[1] as ReactElement<{ children: ReactElement[] }>;
+      const alert = ui.alert();
       expect(alert).toBeTruthy();
       const click = (alert.props.children[1] as ReactElement<{ onClick: () => void }>).props.onClick;
       click(); click();

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { findScrollActiveProvider, isTranscriptNearEnd, scrollTranscriptToEnd, scrollTranscriptToProviderMessage } from '../ui/transcriptScroll';
+import { findScrollActiveProvider, isTranscriptNearEnd, scrollTranscriptToEnd, scrollTranscriptToProviderMessage, scrollTranscriptToTop } from '../ui/transcriptScroll';
 
 describe('transcript scrolling', () => {
   afterEach(() => {
@@ -17,6 +17,13 @@ describe('transcript scrolling', () => {
     scrollTranscriptToEnd({ scrollHeight: 2_400, scrollTop: 200, clientHeight: 600, scrollTo });
 
     expect(scrollTo).toHaveBeenCalledWith({ top: 2_400, behavior: 'auto' });
+  });
+
+  it('jumps back to the top of the transcript on request', () => {
+    const scrollTo = vi.fn();
+    scrollTranscriptToTop({ scrollHeight: 2_400, scrollTop: 900, clientHeight: 600, scrollTo });
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
   });
 
   const fakeBubble = (top = 0) => ({
@@ -89,6 +96,17 @@ describe('transcript scrolling', () => {
     };
 
     expect(findScrollActiveProvider(container)).toBe('claude');
+  });
+
+  it('honours an explicit reading line offset so a pinned bar does not skew the active provider', () => {
+    const container = {
+      getBoundingClientRect: () => ({ top: 0 }),
+      querySelectorAll: () => [fakeArticle('chatgpt', -200), fakeArticle('claude', 40), fakeArticle('gemini', 300)],
+    };
+
+    expect(findScrollActiveProvider(container)).toBe('chatgpt');
+    // 顶部多了 40px 的悬浮状态条：阅读线跟着下移，被它遮住的 claude 才算「正在阅读」。
+    expect(findScrollActiveProvider(container, 64)).toBe('claude');
   });
 
   it('does not mark a provider before its first message reaches the reading line', () => {

@@ -85,6 +85,7 @@ interface ElementProps {
   className?: string;
   disabled?: boolean;
   onClick?: () => void;
+  onDoubleClick?: () => void;
   title?: string;
   type?: string;
   value?: string;
@@ -112,6 +113,15 @@ const defaultLabels: ConversationSidebarLabels = {
   empty: 'No history',
   deleteConversation: 'Delete',
   confirmDeleteConversation: 'Confirm delete',
+  search: 'Search conversations',
+  noResults: 'No results',
+  groupPinned: 'Pinned',
+  groupToday: 'Today',
+  groupYesterday: 'Yesterday',
+  groupEarlier: 'Earlier',
+  rename: 'Rename',
+  pin: 'Pin',
+  unpin: 'Unpin',
 };
 
 const mockSessions = [
@@ -205,6 +215,45 @@ describe('ConversationSidebar', () => {
 
     buttonWithLabel(renderer, defaultLabels.newConversation).onClick?.();
     expect(onNewConversation).toHaveBeenCalled();
+  });
+
+  it('filters the list by title and reports when nothing matches', () => {
+    const renderer = renderSidebar();
+    const search = firstElement(renderer, (element) => element.type === 'input' && propsOf(element).type === 'search');
+    const onChange = (search as unknown as { onChange?: (event: { target: { value: string } }) => void }).onChange;
+
+    onChange?.({ target: { value: 'Session 1' } });
+    expect(textOf(renderer.tree)).toContain('Session 1');
+    expect(textOf(renderer.tree)).not.toContain('Session 2');
+
+    onChange?.({ target: { value: 'nothing matches' } });
+    expect(textOf(renderer.tree)).toContain(defaultLabels.noResults);
+    expect(textOf(renderer.tree)).not.toContain('Session 1');
+  });
+
+  it('renames a session through the inline editor', () => {
+    const onRenameSession = vi.fn();
+    const renderer = renderSidebar({ onRenameSession });
+
+    // Re-read the editor after each update: the handlers close over the render they came from.
+    const editorProps = () => firstElement(renderer, (element) => element.type === 'input' && propsOf(element).type === 'text') as unknown as {
+      onChange?: (event: { target: { value: string } }) => void;
+      onKeyDown?: (event: { key: string; preventDefault: () => void }) => void;
+    };
+
+    buttonWithText(renderer, 'Session 1').onDoubleClick?.();
+    editorProps().onChange?.({ target: { value: 'Renamed session' } });
+    editorProps().onKeyDown?.({ key: 'Enter', preventDefault: () => {} });
+
+    expect(onRenameSession).toHaveBeenCalledWith(mockSessions[0], 'Renamed session');
+  });
+
+  it('toggles pinning from the row action', () => {
+    const onTogglePinSession = vi.fn();
+    const renderer = renderSidebar({ onTogglePinSession });
+
+    buttonWithLabel(renderer, defaultLabels.pin).onClick?.();
+    expect(onTogglePinSession).toHaveBeenCalledWith(mockSessions[0]);
   });
 
   it('handles the delete flow correctly', () => {

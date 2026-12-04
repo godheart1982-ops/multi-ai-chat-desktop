@@ -37,9 +37,11 @@ import {
   loadConversationSessions,
   normalizeConversationSessions,
   removeConversationSession,
+  renameConversationSession,
   saveConversationSessionsWithQuotaRecovery,
   sessionContentChanged,
   titleFromFirstUserMessage,
+  togglePinConversationSession,
   upsertConversationSession,
   type ConversationSession,
   type ConversationSessionMessage,
@@ -62,10 +64,20 @@ import { PresetCatalog } from './ui/PresetCatalog';
 import { createProcessTrace, reduceProcessTraceEvent, settleProcessTrace, type ProcessTraceState } from './ui/processTraceModel';
 import { ReplayPanel, type ReplaySource } from './ui/ReplayPanel';
 import { SessionCheckpointNotice } from './ui/SessionCheckpointNotice';
-import { loadSessionSidebarCollapsed, saveSessionSidebarCollapsed } from './ui/sessionSidebarPreference';
+import {
+  MAX_SESSION_SIDEBAR_WIDTH,
+  MIN_SESSION_SIDEBAR_WIDTH,
+  clampSessionSidebarWidth,
+  loadSessionSidebarCollapsed,
+  loadSessionSidebarWidth,
+  saveSessionSidebarCollapsed,
+  saveSessionSidebarWidth,
+} from './ui/sessionSidebarPreference';
 import { StepTimeoutDialog, type StepTimeoutDialogState } from './ui/StepTimeoutDialog';
 import { TargetChips } from './ui/TargetChips';
-import { findScrollActiveProvider, isTranscriptNearEnd, scrollTranscriptToEnd, scrollTranscriptToProviderMessage } from './ui/transcriptScroll';
+import { groupTranscriptMessages } from './ui/transcriptGroups';
+import { TranscriptOutline } from './ui/TranscriptOutline';
+import { findScrollActiveProvider, isTranscriptNearEnd, scrollTranscriptToEnd, scrollTranscriptToProviderMessage, scrollTranscriptToTop } from './ui/transcriptScroll';
 import {
   DEFAULT_FOCUS_LAYOUT_CONSTRAINTS,
   clampFocusPaneWidth,
@@ -94,7 +106,7 @@ import {
 } from './ui/presentationCommands';
 import { buildBrainstormGraph, buildCodingGraph, buildConsultGraph, buildDebateGraph, buildRoundtableGraph, preflightGraph } from './workflow/graph';
 import { isGeminiTransientRefusal } from './workflow/providerResponse';
-import { defaultRolesForPreset, presetForId } from './ui/presetCatalogData';
+import { defaultRolesForPreset, presetForId, PRESET_CATALOG } from './ui/presetCatalogData';
 import { buildPreflightDialogModel } from './ui/preflightModel';
 import { preflightFromResult, type PreflightSubject } from './ui/preflightFromResult';
 import { processingAfterSend, processingAfterSettle, processingAfterWorkflowStatus } from './ui/processing';
@@ -105,6 +117,7 @@ import {
   defaultSettings,
   mergeSettings,
   normalizeSettings,
+  resolvesToDarkTheme,
   type AppSettings,
 } from './ui/settingsModel';
 import {
@@ -329,6 +342,9 @@ export default function App() {
   const [sessions, setSessions] = useState<ConversationSession[]>(initialConversation.sessions);
   const [activeSessionId, setActiveSessionId] = useState(initialConversation.active.id);
   const [sessionSidebarCollapsed, setSessionSidebarCollapsed] = useState(loadSessionSidebarCollapsed);
+  const [sessionSidebarWidth, setSessionSidebarWidth] = useState(loadSessionSidebarWidth);
+  const dragStartSessionSidebarWidth = useRef(sessionSidebarWidth);
+  const sidebarSearchInputRef = useRef<HTMLInputElement | null>(null);
   const [messages, setMessages] = useState<Bubble[]>(() => bubblesFromSession(initialConversation.active));
   const [workflowStatus, setWorkflowStatus] = useState('');
   const [mode, setMode] = useState<ChatMode>(initialConversation.active.mode);
@@ -508,8 +524,16 @@ export default function App() {
   }, [appSettings]);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', appSettings.theme !== 'light');
-    document.documentElement.classList.toggle('ai-sister', appSettings.theme === 'ai-sister');
+    // 「跟隨系統」要監聽系統深淺色變化；其餘主題只在切換時套用一次即可。
+    const media = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : undefined;
+    const apply = () => {
+      document.documentElement.classList.toggle('dark', resolvesToDarkTheme(appSettings.theme, media?.matches ?? false));
+      document.documentElement.classList.toggle('ai-sister', appSettings.theme === 'ai-sister');
+    };
+    apply();
+    if (!media || appSettings.theme !== 'system' || typeof media.addEventListener !== 'function') return;
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
   }, [appSettings.theme]);
 
   useEffect(() => {
@@ -523,6 +547,10 @@ export default function App() {
   useEffect(() => {
     saveSessionSidebarCollapsed(sessionSidebarCollapsed);
   }, [sessionSidebarCollapsed]);
+
+  useEffect(() => {
+    saveSessionSidebarWidth(sessionSidebarWidth);
+  }, [sessionSidebarWidth]);
 
   const activeSessionHasUserInteractionRef = useRef(false);
   const lastSyncedBoundsRef = useRef<Partial<Record<AIProvider, string>>>({});
@@ -1926,6 +1954,62 @@ export default function App() {
     [activeSessionId, isProcessing, selectConversationSession, sessions],
   );
 
+  const renameConversation = useCallback(
+    (session: ConversationSession, title: string) => {
+      if (isProcessing) return;
+      setSessions(persistConversationSessions(renameConversationSession(sessions, session.id, title)));
+    },
+    [isProcessing, sessions],
+  );
+
+  const togglePinConversation = useCallback(
+    (session: ConversationSession) => {
+      if (isProcessing) return;
+      setSessions(persistConversationSessions(togglePinConversationSession(sessions, session.id)));
+    },
+    [isProcessing, sessions],
+  );
+
+  const dragSessionSidebar = (deltaX: number, phase: 'start' | 'move' | 'end') => {
+    if (phase === 'start') {
+      dragStartSessionSidebarWidth.current = sessionSidebarWidth;
+      return;
+    }
+    setSessionSidebarWidth(clampSessionSidebarWidth(dragStartSessionSidebarWidth.current + deltaX));
+  };
+
+  // 長對話的上下跳轉：回到頂端要停止跟隨新回覆，回到底部則恢復跟隨。
+  const scrollTranscriptToTopEdge = () => {
+    const container = transcriptRef.current;
+    if (!container) return;
+    transcriptStickToEndRef.current = false;
+    scrollTranscriptToTop(container);
+  };
+
+  const scrollTranscriptToBottomEdge = () => {
+    const container = transcriptRef.current;
+    if (!container) return;
+    transcriptStickToEndRef.current = true;
+    scrollTranscriptToEnd(container, 'smooth');
+  };
+
+  // 轮次状态条渲染在转录区上方（不是滚动内容里），所以滑动时不会消失，也不会遮住消息。
+  const transcriptOutline = groupTranscriptMessages(messages)
+    .map((group, index) => ({ index, label: group.label }))
+    .filter((entry): entry is { index: number; label: string } => typeof entry.label === 'string');
+
+  const jumpToTranscriptGroup = (index: number) => {
+    const container = transcriptRef.current;
+    const target = container?.querySelector(`[data-transcript-group="${index}"]`);
+    if (!container || !(target instanceof HTMLElement)) return;
+    // scrollIntoView also scrolls every scrollable ancestor, which slid the toolbar out of reach
+    // before; move the transcript container alone.
+    container.scrollTo({
+      top: container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top - 8,
+      behavior: 'smooth',
+    });
+  };
+
   const exportConversation = async () => {
     if (messages.length === 0 || sharing) return;
     setSharing(true);
@@ -2134,6 +2218,48 @@ export default function App() {
     ? formatI18n(translate('input.modeNotReady'), { remaining: missingModeProviderCount })
     : undefined;
 
+  // One listener for the app's lifetime; the ref keeps the handlers fresh without re-registering
+  // on every render.
+  const shortcutHandlersRef = useRef({ settingsOpen, startNewConversation, selectPreset, exportConversation });
+  shortcutHandlersRef.current = { settingsOpen, startNewConversation, selectPreset, exportConversation };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented) return;
+      const handlers = shortcutHandlersRef.current;
+      const key = event.key.toLowerCase();
+      // While the settings dialog owns the screen, only its own shortcut stays live.
+      if (handlers.settingsOpen && key !== ',') return;
+      if (key === 'n') {
+        event.preventDefault();
+        handlers.startNewConversation();
+        return;
+      }
+      if (key === 'k') {
+        event.preventDefault();
+        sidebarSearchInputRef.current?.focus();
+        return;
+      }
+      if (key === ',') {
+        event.preventDefault();
+        setSettingsOpen(true);
+        return;
+      }
+      if (key === 'e') {
+        event.preventDefault();
+        void handlers.exportConversation();
+        return;
+      }
+      const digit = Number(key);
+      if (Number.isInteger(digit) && digit >= 1 && digit <= PRESET_CATALOG.length) {
+        event.preventDefault();
+        handlers.selectPreset(PRESET_CATALOG[digit - 1].id);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <main className="app-shell h-screen overflow-hidden bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <div
@@ -2153,6 +2279,8 @@ export default function App() {
             activeSessionId={activeSessionId}
             disabled={isProcessing}
             locale={locale}
+            width={sessionSidebarWidth}
+            searchInputRef={sidebarSearchInputRef}
             labels={{
               toggle: translate('conversation.toggle'),
               newConversation: translate('conversation.new'),
@@ -2160,12 +2288,34 @@ export default function App() {
               empty: translate('conversation.empty'),
               deleteConversation: translate('conversation.delete'),
               confirmDeleteConversation: translate('conversation.deleteConfirm'),
+              search: translate('conversation.search'),
+              noResults: translate('conversation.noResults'),
+              groupPinned: translate('conversation.groupPinned'),
+              groupToday: translate('conversation.groupToday'),
+              groupYesterday: translate('conversation.groupYesterday'),
+              groupEarlier: translate('conversation.groupEarlier'),
+              rename: translate('conversation.rename'),
+              pin: translate('conversation.pin'),
+              unpin: translate('conversation.unpin'),
             }}
             onToggle={() => setSessionSidebarCollapsed((current) => !current)}
             onNewConversation={startNewConversation}
             onSelectSession={selectConversationSession}
             onDeleteSession={deleteConversationSession}
+            onRenameSession={renameConversation}
+            onTogglePinSession={togglePinConversation}
           />
+          {!sessionSidebarCollapsed ? (
+            <div className="flex w-1.5 shrink-0 self-stretch">
+              <Resizer
+                label={translate('layout.resizeSidebar')}
+                onDrag={dragSessionSidebar}
+                value={sessionSidebarWidth}
+                min={MIN_SESSION_SIDEBAR_WIDTH}
+                max={MAX_SESSION_SIDEBAR_WIDTH}
+              />
+            </div>
+          ) : null}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {/* 放大檢視時暫時收起選單區讓 webview 吃滿高度；checkpoint / 逾時對話框
                 是 inline 渲染在這個區塊內，出現時必須讓區塊重新顯示，否則使用者按不到。 */}
@@ -2286,7 +2436,7 @@ export default function App() {
               <div className="ml-auto flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className={`flex h-7 items-center justify-center gap-1.5 border px-2 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
+                  className={`flex h-7 items-center justify-center gap-1.5 rounded-md border px-2 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
                     replayDrawerOpen ? 'border-sky-400 bg-sky-50 dark:border-sky-800 dark:bg-sky-950' : 'border-zinc-300 dark:border-zinc-700'
                   }`}
                   aria-label={translate('replay.historyToggle')}
@@ -2304,7 +2454,8 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  className="border border-zinc-300 dark:border-zinc-700 px-2 py-1 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  title={`${translate('header.exportMarkdown')} (Ctrl+E)`}
                   onClick={() => void exportConversation()}
                   disabled={messages.length === 0 || sharing}
                 >
@@ -2312,7 +2463,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  className={`flex h-7 w-7 items-center justify-center border text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
+                  className={`flex h-7 w-7 items-center justify-center rounded-md border text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
                     messagesMaximized ? 'border-sky-400 bg-sky-50 dark:border-sky-800 dark:bg-sky-950' : 'border-zinc-300 dark:border-zinc-700'
                   }`}
                   aria-label={translate(messagesMaximized ? 'header.restoreMessages' : 'header.maximizeMessages')}
@@ -2336,7 +2487,7 @@ export default function App() {
                     </svg>
                   )}
                 </button>
-                <button type="button" className="border border-zinc-300 dark:border-zinc-700 px-2 py-1 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800" onClick={() => setSettingsOpen(true)}>
+                <button type="button" className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800" title={`${translate('header.settings')} (Ctrl+,)`} onClick={() => setSettingsOpen(true)}>
                   {translate('header.settings')}
                 </button>
               </div>
@@ -2385,21 +2536,46 @@ export default function App() {
               {adapterNoticeText(adapterNotice)}
             </div>
           ) : null}
-          <div
-            ref={transcriptRef}
-            className="ai-sister-conversation-transcript mt-3 min-h-0 flex-1 overflow-auto border-y border-zinc-200 dark:border-zinc-800 py-3"
-            onScroll={(event) => {
-              transcriptStickToEndRef.current = isTranscriptNearEnd(event.currentTarget);
-              handleTranscriptScroll();
-            }}
-          >
-            <ChatArea messages={messages} locale={locale} states={states} />
-            {import.meta.env.DEV ? <EchoPanel /> : null}
+          <div className="relative mt-3 flex min-h-0 flex-1 flex-col">
+            <TranscriptOutline entries={transcriptOutline} locale={locale} onJump={jumpToTranscriptGroup} />
+            <div
+              ref={transcriptRef}
+              className="ai-sister-conversation-transcript min-h-0 flex-1 overflow-auto border-y border-zinc-200 dark:border-zinc-800 py-3"
+              onScroll={(event) => {
+                transcriptStickToEndRef.current = isTranscriptNearEnd(event.currentTarget);
+                handleTranscriptScroll();
+              }}
+            >
+              <ChatArea messages={messages} locale={locale} states={states} />
+              {import.meta.env.DEV ? <EchoPanel /> : null}
+            </div>
+            {/* 長對話的上下跳轉：浮在轉錄區右下角。容器不攔滑鼠事件，只有按鈕本身可點。 */}
+            <div className="pointer-events-none absolute bottom-4 right-3 flex flex-col gap-1.5">
+              <button
+                type="button"
+                className="pointer-events-auto grid h-7 w-7 place-items-center rounded-md border border-zinc-300 bg-white/90 text-xs text-zinc-600 shadow-sm transition hover:border-sky-400 hover:text-sky-700 dark:border-zinc-700 dark:bg-zinc-900/90 dark:text-zinc-300 dark:hover:border-sky-700 dark:hover:text-sky-200"
+                aria-label={translate('transcript.scrollToTop')}
+                title={translate('transcript.scrollToTop')}
+                onClick={scrollTranscriptToTopEdge}
+              >
+                <span aria-hidden="true">↑</span>
+              </button>
+              <button
+                type="button"
+                className="pointer-events-auto grid h-7 w-7 place-items-center rounded-md border border-zinc-300 bg-white/90 text-xs text-zinc-600 shadow-sm transition hover:border-sky-400 hover:text-sky-700 dark:border-zinc-700 dark:bg-zinc-900/90 dark:text-zinc-300 dark:hover:border-sky-700 dark:hover:text-sky-200"
+                aria-label={translate('transcript.scrollToBottom')}
+                title={translate('transcript.scrollToBottom')}
+                onClick={scrollTranscriptToBottomEdge}
+              >
+                <span aria-hidden="true">↓</span>
+              </button>
+            </div>
           </div>
           <div className="ai-sister-conversation-composer shrink-0 border-t border-zinc-200 pt-2 dark:border-zinc-800">
             <InputBar
               onSend={send}
               onCancel={cancelWorkflow}
+              onConnect={() => setSettingsOpen(true)}
               disabled={noSendableProviders}
               sendBlocked={modeSendBlocked}
               blockedMessage={modeBlockedMessage}
@@ -2478,10 +2654,34 @@ export const ChatMessage = memo(function ChatMessage({
   locale: Locale;
   thinking: boolean;
 }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof globalThis.setTimeout> | undefined>();
+
+  useEffect(
+    () => () => {
+      if (copyTimer.current !== undefined) globalThis.clearTimeout(copyTimer.current);
+    },
+    [],
+  );
+
   const p = message.provider;
   const isProvider = typeof p === 'string' && p in AI_PROVIDERS;
   const statusLabel =
     message.role === 'ai' && !message.final ? translateKey(thinking ? 'chat.thinking' : 'chat.streaming', locale) : '';
+
+  const copyContent = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
+      if (copyTimer.current !== undefined) globalThis.clearTimeout(copyTimer.current);
+      copyTimer.current = globalThis.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const toggleLabel = translateKey(collapsed ? 'transcript.expand' : 'transcript.collapse', locale);
 
   return (
     <article
@@ -2490,20 +2690,41 @@ export const ChatMessage = memo(function ChatMessage({
     >
       <div className="mb-1 flex items-center gap-2">
         {isProvider ? <AiSisterAvatar provider={p as AIProvider} active={thinking} size="md" /> : null}
-        <div className="text-xs uppercase text-zinc-500 dark:text-zinc-500">
+        <div className="min-w-0 flex-1 truncate text-xs uppercase text-zinc-500 dark:text-zinc-500">
           {bubbleAuthorLabel(message)}
           {message.modeRole ? ` · ${message.modeRole}` : ''}
           {statusLabel ? ` ${statusLabel}` : ''}
         </div>
+        <button
+          type="button"
+          className="shrink-0 rounded px-1 text-xs text-zinc-400 transition hover:bg-zinc-200 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+          aria-expanded={!collapsed}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={() => setCollapsed((current) => !current)}
+        >
+          <span aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
+        </button>
+        {message.content ? (
+          <button
+            type="button"
+            className="shrink-0 rounded px-1 text-[0.6875rem] text-zinc-400 transition hover:bg-zinc-200 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            aria-label={translateKey('transcript.copy', locale)}
+            title={translateKey('transcript.copy', locale)}
+            onClick={() => void copyContent()}
+          >
+            {copied ? translateKey('transcript.copied', locale) : '⧉'}
+          </button>
+        ) : null}
       </div>
-      {thinking ? (
+      {collapsed ? null : thinking ? (
         <div className="whitespace-pre-wrap text-sm italic text-zinc-500 dark:text-zinc-500">{translateKey('chat.thinking', locale)}</div>
       ) : (
-        <div className="text-sm">
+        <div className="transcript-measure text-sm">
           <MarkdownText text={message.content} diagrams={message.diagrams} />
         </div>
       )}
-      {message.truncated ? <div className="mt-2 text-xs text-amber-700 dark:text-amber-300">{translateKey('chat.truncated', locale)}</div> : null}
+      {!collapsed && message.truncated ? <div className="mt-2 text-xs text-amber-700 dark:text-amber-300">{translateKey('chat.truncated', locale)}</div> : null}
     </article>
   );
 });
@@ -2517,6 +2738,8 @@ export const ChatArea = memo(function ChatArea({
   locale: Locale;
   states: Record<AIProvider, ProviderState>;
 }) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
   if (messages.length === 0) {
     const anyReady = (Object.keys(states) as AIProvider[]).some((provider) => isSendable(states[provider]));
     return (
@@ -2530,22 +2753,28 @@ export const ChatArea = memo(function ChatArea({
       </div>
     );
   }
-  return (
-    <div className="space-y-3 p-2">
-      {messages.map((message) => {
-        const p = message.provider;
-        const isProvider = typeof p === 'string' && p in AI_PROVIDERS;
-        const thinking = isProvider && !message.final && states[p as AIProvider]?.thinking === true;
+  const groups = groupTranscriptMessages(messages);
 
-        return (
-          <ChatMessage
-            key={message.id}
-            message={message}
-            locale={locale}
-            thinking={thinking}
-          />
-        );
-      })}
+  return (
+    <div ref={rootRef} className="space-y-3 p-2">
+      {groups.map((group, index) => (
+        <div key={group.key} data-transcript-group={index} className="space-y-3">
+          {group.messages.map((message) => {
+            const p = message.provider;
+            const isProvider = typeof p === 'string' && p in AI_PROVIDERS;
+            const thinking = isProvider && !message.final && states[p as AIProvider]?.thinking === true;
+
+            return (
+              <ChatMessage
+                key={message.id}
+                message={message}
+                locale={locale}
+                thinking={thinking}
+              />
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 });

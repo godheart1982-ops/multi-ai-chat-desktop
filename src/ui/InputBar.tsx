@@ -19,6 +19,7 @@ import { t } from '../i18n/t';
 export function InputBar({
   onSend,
   onCancel,
+  onConnect,
   disabled,
   sendBlocked = false,
   blockedMessage,
@@ -27,6 +28,7 @@ export function InputBar({
 }: {
   onSend: (text: string) => boolean | void | Promise<boolean | void>;
   onCancel: () => void;
+  onConnect?: () => void;
   disabled: boolean;
   sendBlocked?: boolean;
   blockedMessage?: string;
@@ -181,7 +183,7 @@ export function InputBar({
       <div className="flex gap-2">
         <textarea
           ref={textareaRef}
-          className="min-h-12 flex-1 resize-none border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 p-2 text-sm outline-none focus:border-emerald-500 disabled:opacity-50"
+          className="min-h-12 flex-1 resize-none rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 p-2 text-sm outline-none focus:border-emerald-500 disabled:opacity-50"
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
@@ -195,6 +197,15 @@ export function InputBar({
           disabled={disabled || isSubmitting}
           rows={2}
         />
+        {(disabled || sendBlocked) && onConnect ? (
+          <button
+            type="button"
+            className="rounded-md border border-sky-300 bg-sky-50 px-3 text-sm font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900"
+            onClick={onConnect}
+          >
+            {t('input.connectAction', locale)}
+          </button>
+        ) : null}
         <input
           ref={fileInputRef}
           className="hidden"
@@ -205,20 +216,20 @@ export function InputBar({
         />
         <button
           type="button"
-          className="border border-zinc-300 dark:border-zinc-700 px-3 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md border border-zinc-300 dark:border-zinc-700 px-3 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
           onClick={() => fileInputRef.current?.click()}
           disabled={insertDisabled}
         >
           {isReadingFile ? t('input.reading', locale) : t('input.insertFile', locale)}
         </button>
         {isProcessing ? (
-          <button type="button" className="border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-950 px-3 text-sm text-red-800 dark:text-red-100 hover:bg-red-100 dark:hover:bg-red-900" onClick={onCancel}>
+          <button type="button" className="rounded-md border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-950 px-3 text-sm text-red-800 dark:text-red-100 hover:bg-red-100 dark:hover:bg-red-900" onClick={onCancel}>
             {t('input.stop', locale)}
           </button>
         ) : null}
         <button
           type="button"
-          className="border border-emerald-300 dark:border-emerald-700 bg-emerald-600 text-white dark:bg-emerald-900 dark:text-zinc-100 px-4 text-sm hover:bg-emerald-700 dark:hover:bg-emerald-800 disabled:border-zinc-300 dark:disabled:border-zinc-700 disabled:bg-zinc-100 dark:disabled:bg-zinc-900 disabled:text-zinc-400 dark:disabled:text-zinc-600"
+          className="rounded-md border border-emerald-300 dark:border-emerald-700 bg-emerald-600 text-white dark:bg-emerald-900 dark:text-zinc-100 px-4 text-sm hover:bg-emerald-700 dark:hover:bg-emerald-800 disabled:border-zinc-300 dark:disabled:border-zinc-700 disabled:bg-zinc-100 dark:disabled:bg-zinc-900 disabled:text-zinc-400 dark:disabled:text-zinc-600"
           onClick={() => void submit()}
           disabled={sendDisabled}
         >
@@ -230,7 +241,7 @@ export function InputBar({
           {attachmentChips.map((chip) => (
             <div
               key={chip.id}
-              className={`flex max-w-full items-center gap-2 border px-2 py-1 text-xs ${
+              className={`flex max-w-full items-center gap-2 rounded-md border px-2 py-1 text-xs ${
                 chip.phase === 'error'
                   ? 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950 text-red-800 dark:text-red-200'
                   : chip.phase === 'reading'

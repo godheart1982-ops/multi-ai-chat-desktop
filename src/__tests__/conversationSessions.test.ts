@@ -10,10 +10,12 @@ import {
   normalizeConversationSession,
   normalizeConversationSessions,
   removeConversationSession,
+  renameConversationSession,
   saveConversationSessions,
   saveConversationSessionsWithQuotaRecovery,
   sessionContentChanged,
   titleFromFirstUserMessage,
+  togglePinConversationSession,
   upsertConversationSession,
   type ConversationSession,
   type ConversationSessionStorage,
@@ -335,5 +337,40 @@ describe('conversation sessions', () => {
 
     expect(loadConversationSessions(throwingRead)).toEqual([]);
     expect(saveConversationSessions([], throwingWrite)).toBe(false);
+  });
+});
+
+describe('conversation session rename and pin', () => {
+  it('renames a session in place and keeps the recency order', () => {
+    const sessions = [session('a', 200), session('b', 100)];
+
+    expect(renameConversationSession(sessions, 'b', '  Renamed  ').map((item) => item.title)).toEqual([
+      'Session a',
+      'Renamed',
+    ]);
+  });
+
+  it('falls back to the first user message for a blank title and ignores an unknown id', () => {
+    const withMessage = [session('c', 300, { messages: [{ id: 'm1', role: 'user', content: 'First question' }] })];
+
+    expect(renameConversationSession(withMessage, 'c', '   ')[0].title).toBe('First question');
+    expect(renameConversationSession(withMessage, 'missing', 'x')).toEqual(normalizeConversationSessions(withMessage));
+  });
+
+  it('pins a session above newer ones and unpins it back', () => {
+    const sessions = [session('a', 300), session('b', 200), session('c', 100)];
+
+    const pinned = togglePinConversationSession(sessions, 'c');
+    expect(pinned.map((item) => item.id)).toEqual(['c', 'a', 'b']);
+    expect(pinned[0].pinned).toBe(true);
+
+    const unpinned = togglePinConversationSession(pinned, 'c');
+    expect(unpinned.map((item) => item.id)).toEqual(['a', 'b', 'c']);
+    expect(unpinned[0].pinned).toBeUndefined();
+  });
+
+  it('only restores a real boolean pin flag from saved data', () => {
+    expect(normalizeConversationSession({ ...session('p', 100), pinned: true })?.pinned).toBe(true);
+    expect(normalizeConversationSession({ ...session('q', 100), pinned: 'yes' })?.pinned).toBeUndefined();
   });
 });

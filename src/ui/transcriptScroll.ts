@@ -16,6 +16,10 @@ export function scrollTranscriptToEnd(container: TranscriptScrollContainer, beha
   container.scrollTo({ top: container.scrollHeight, behavior });
 }
 
+export function scrollTranscriptToTop(container: TranscriptScrollContainer, behavior: ScrollBehavior = 'smooth'): void {
+  container.scrollTo({ top: 0, behavior });
+}
+
 const HIGHLIGHT_CLASS = 'transcript-provider-highlight';
 const HIGHLIGHT_DURATION_MS = 1_600;
 const highlightTimers = new WeakMap<TranscriptProviderBubble, ReturnType<typeof setTimeout>>();

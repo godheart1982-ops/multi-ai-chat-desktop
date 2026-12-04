@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProviderState } from '../../shared/types';
 import { t } from '../i18n/t';
-import { chipState, isStuckProvider } from '../ui/providerChipState';
+import { chipState, isStaleProvider, isStuckProvider } from '../ui/providerChipState';
 
 function state(overrides: Partial<ProviderState> = {}): ProviderState {
   return {
@@ -35,6 +35,29 @@ describe('provider chip state', () => {
     expect(
       chipState(state({ webview: 'loaded', dom: 'ready', login: 'logged_in' }), 'chip', translate).label,
     ).toBe('Ready in background');
+  });
+});
+
+// The one-click reload is offered exactly for the state a reload can fix, so each exclusion below
+// is a case where reloading would destroy something the user still wants or mask a different failure.
+describe('stale provider detection', () => {
+  it('reports a loaded provider that is not confirmed sendable yet', () => {
+    expect(isStaleProvider(state({ webview: 'loaded', dom: 'unknown', login: 'logged_in' }))).toBe(true);
+    expect(isStaleProvider(state({ webview: 'loaded', dom: 'ready', login: 'unknown' }))).toBe(true);
+  });
+
+  it('spares a sendable provider and one that is not open at all', () => {
+    expect(isStaleProvider(state({ webview: 'loaded', dom: 'ready', login: 'logged_in' }))).toBe(false);
+    expect(isStaleProvider(state({ webview: 'none' }))).toBe(false);
+    expect(isStaleProvider(state({ webview: 'creating' }))).toBe(false);
+  });
+
+  it('spares login, adapter, bridge and answering states that already have their own action', () => {
+    expect(isStaleProvider(state({ webview: 'loaded', dom: 'ready', login: 'logged_out' }))).toBe(false);
+    expect(isStaleProvider(state({ webview: 'loaded', dom: 'ready', login: 'blocked' }))).toBe(false);
+    expect(isStaleProvider(state({ webview: 'loaded', dom: 'unknown', adapter: 'broken' }))).toBe(false);
+    expect(isStaleProvider(state({ webview: 'loaded', dom: 'unknown', bridge: 'degraded' }))).toBe(false);
+    expect(isStaleProvider(state({ webview: 'loaded', dom: 'unknown', login: 'logged_in', thinking: true }))).toBe(false);
   });
 });
 

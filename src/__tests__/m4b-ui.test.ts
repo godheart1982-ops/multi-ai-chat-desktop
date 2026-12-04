@@ -4,7 +4,7 @@ import { dragColumnWidth, gridTemplateColumns } from '../ui/dockLayout';
 import { DEFAULT_FOCUS_PANE_WIDTH } from '../ui/focusLayout';
 import { OverlayGuardCounter } from '../ui/overlayGuard';
 import { defaultPresentation } from '../ui/presentation';
-import { defaultSettings, mergeSettings, normalizeSettings } from '../ui/settingsModel';
+import { defaultSettings, mergeSettings, normalizeSettings, resolvesToDarkTheme } from '../ui/settingsModel';
 import { DEFAULT_SLOT_ASSIGNMENT, SLOT_IDS, assignSlotProvider, isProviderPermutation, normalizeSlotAssignment } from '../ui/slotAssignment';
 import { visibleLoadedProviders } from '../ui/visibility';
 
@@ -137,9 +137,17 @@ describe('M4b UI helpers', () => {
     });
 
     expect(normalizeSettings({}).theme).toBe('light');
-    expect(normalizeSettings({ theme: 'system' }).theme).toBe('light');
+    expect(normalizeSettings({ theme: 'system' }).theme).toBe('system');
     expect(normalizeSettings({ theme: 'dark' }).theme).toBe('dark');
     expect(normalizeSettings({ theme: 'ai-sister' }).theme).toBe('ai-sister');
+  });
+
+  it('resolves the follow-system theme against the OS preference', () => {
+    expect(resolvesToDarkTheme('light', true)).toBe(false);
+    expect(resolvesToDarkTheme('dark', false)).toBe(true);
+    expect(resolvesToDarkTheme('ai-sister', false)).toBe(true);
+    expect(resolvesToDarkTheme('system', true)).toBe(true);
+    expect(resolvesToDarkTheme('system', false)).toBe(false);
   });
 
   it('migrates focus pane width from the legacy left column width', () => {

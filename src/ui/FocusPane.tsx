@@ -10,7 +10,7 @@ import type { AdapterPermissionSummary } from './adapterPermissions';
 import { AiSisterAvatar } from './AiSisterTheme';
 import { MarkdownText } from './MarkdownText';
 import type { PresentationByProvider, WebviewPresentationState } from './presentation';
-import { chipState, isStuckProvider } from './providerChipState';
+import { chipState, isStaleProvider, isStuckProvider } from './providerChipState';
 import { ProcessTrace } from './ProcessTrace';
 import type { ProcessTraceState } from './processTraceModel';
 
@@ -144,6 +144,22 @@ export function FocusPane({
     // 捲動時原生 webview 的錨點只是換位置、尺寸不變，ResizeObserver 不會觸發，
     // 故用 onScroll（見 onFocusScroll）即時重新同步 webview 座標。
     <aside className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-white dark:bg-zinc-950 p-3" onScroll={onFocusScroll}>
+      {effectiveStageExpanded ? null : (
+        <StatusStrip
+          centeredProvider={centeredProvider}
+          scrollFocusedProvider={scrollFocusedProvider}
+          states={states}
+          presentation={presentation}
+          setPaneRef={setPaneRef}
+          activateProvider={activateProvider}
+          reconnectProvider={reconnectProvider}
+          reloadProvider={reloadProvider}
+          openingProvider={openingProvider}
+          onChipClick={onChipClick}
+          providers={providers}
+          providerRoleLabels={providerRoleLabels}
+        />
+      )}
       {centeredProvider ? (
         <FocusStage
           provider={centeredProvider}
@@ -192,21 +208,6 @@ export function FocusPane({
 
       {processTrace && !effectiveStageExpanded ? <ProcessTrace trace={processTrace} locale={locale} onDetailOpenChange={onTraceDetailOpenChange} /> : null}
 
-      {effectiveStageExpanded ? null : (
-        <StatusStrip
-          centeredProvider={centeredProvider}
-          scrollFocusedProvider={scrollFocusedProvider}
-          states={states}
-          presentation={presentation}
-          setPaneRef={setPaneRef}
-          activateProvider={activateProvider}
-          reconnectProvider={reconnectProvider}
-          openingProvider={openingProvider}
-          onChipClick={onChipClick}
-          providers={providers}
-          providerRoleLabels={providerRoleLabels}
-        />
-      )}
     </aside>
   );
 }
@@ -224,7 +225,7 @@ function FirstRunPanel({
 }) {
   const { t } = useI18n();
   return (
-    // 固定 px 高度而非 rem：app 的字體大小設定可無上限放大 document root font-size，
+    // 固定 px 高度而非 rem：app 的字體大小設定可放大 document root font-size（上限見 MAX_FONT_SIZE），
     // rem-based min-h 會跟著放大並吃掉下方連線列可用的空間，px 才是真正的 bounded floor。
     <section
       ref={setCenterStageRef}
@@ -347,18 +348,18 @@ function FocusStage({
         </span>
         <div className="flex flex-wrap justify-end gap-2 text-xs">
           {centerSurface === 'text' ? (
-            <button type="button" className="border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800" onClick={onEnlargeCenter}>
+            <button type="button" className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800" onClick={onEnlargeCenter}>
               {t('provider.realPage')}
             </button>
           ) : (
-            <button type="button" className="border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800" onClick={onCollapseCenter}>
+            <button type="button" className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800" onClick={onCollapseCenter}>
               {t('provider.textView')}
             </button>
           )}
           {onToggleStageExpanded ? (
             <button
               type="button"
-              className="border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
               aria-pressed={stageExpanded}
               onClick={onToggleStageExpanded}
             >
@@ -368,7 +369,7 @@ function FocusStage({
           {showLoginCta ? (
             <button
               type="button"
-              className="border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950 px-2 py-1 text-amber-800 dark:text-amber-100 hover:bg-amber-100 dark:hover:bg-amber-900"
+              className="rounded-md border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950 px-2 py-1 text-amber-800 dark:text-amber-100 hover:bg-amber-100 dark:hover:bg-amber-900"
               onClick={() => void onOpenLogin(provider)}
             >
               {t('provider.login')}
@@ -377,7 +378,7 @@ function FocusStage({
           <div ref={moreMenuRef} className="relative">
             <button
               type="button"
-              className="min-w-8 border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="min-w-8 rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
               aria-label={t('provider.moreActions')}
               aria-haspopup="menu"
               aria-expanded={moreMenuOpen}
@@ -439,7 +440,7 @@ function FocusStage({
       {(provider === 'gemini' || provider === 'grok') && state.login === 'blocked' ? (
         <div className="flex items-center justify-between gap-2 border-b border-amber-300 dark:border-amber-900 bg-amber-50 dark:bg-amber-950 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
           <span>{t(provider === 'grok' ? 'provider.grokChallengeActive' : 'provider.embeddedLoginBlocked')}</span>
-          <button type="button" className="border border-amber-300 dark:border-amber-700 px-2 py-1 hover:bg-amber-100 dark:hover:bg-amber-900" onClick={() => void onOpenInBrowser(provider)}>
+          <button type="button" className="rounded-md border border-amber-300 dark:border-amber-700 px-2 py-1 hover:bg-amber-100 dark:hover:bg-amber-900" onClick={() => void onOpenInBrowser(provider)}>
             {t('provider.openInBrowser')}
           </button>
         </div>
@@ -452,7 +453,7 @@ function FocusStage({
               {t('provider.opening')} {AI_PROVIDERS[provider].name}
             </div>
           ) : (
-            <button type="button" className="rounded border border-sky-500 bg-sky-50 px-4 py-2 text-sm font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900" onClick={() => void activateProvider(provider)}>
+            <button type="button" className="rounded-md border border-sky-500 bg-sky-50 px-4 py-2 text-sm font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900" onClick={() => void activateProvider(provider)}>
               {t('provider.open')} {AI_PROVIDERS[provider].name}
             </button>
           )}
@@ -524,6 +525,7 @@ function StatusStrip({
   setPaneRef,
   activateProvider,
   reconnectProvider,
+  reloadProvider,
   openingProvider,
   onChipClick,
   providers,
@@ -536,6 +538,7 @@ function StatusStrip({
   setPaneRef: (provider: AIProvider, el: HTMLElement | null) => void;
   activateProvider: (provider: AIProvider) => Promise<void>;
   reconnectProvider: (provider: AIProvider) => Promise<void>;
+  reloadProvider: (provider: AIProvider) => Promise<void>;
   openingProvider?: AIProvider;
   onChipClick?: (provider: AIProvider) => void;
   providers: readonly AIProvider[];
@@ -543,12 +546,15 @@ function StatusStrip({
 }) {
   const { t } = useI18n();
   return (
-    <section aria-labelledby="provider-connections-title" className="ai-sister-connections mt-3 shrink-0 overflow-x-auto overflow-y-hidden rounded border border-zinc-200 bg-white px-2 py-2 dark:border-zinc-800 dark:bg-zinc-950">
-      <div className="mb-2 flex items-baseline justify-between gap-3 px-0.5">
+    <section aria-labelledby="provider-connections-title" className="ai-sister-connections mb-3 shrink-0 rounded-md border border-zinc-200 bg-white px-2 py-1.5 dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="mb-1.5 flex items-baseline justify-between gap-3 px-0.5">
         <h2 id="provider-connections-title" className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">{t('provider.connections')}</h2>
         <span className="text-[0.6875rem] text-zinc-500 dark:text-zinc-400">{t('provider.connectionsHint')}</span>
       </div>
-      <div className="ai-sister-connection-grid grid grid-cols-4 gap-1.5">
+      {/* 标签页：每家 AI 一个 tab，点一下就把它的页面切到下方舞台。刻意不用 role="tablist"/"tab"，
+          因为每个 tab 同时是原生 webview 的锚点（setPaneRef）并带 aria-pressed，改语义会破坏既有行为。
+          flex-wrap + min-w 让标签页按中间栏宽度自动换行，所有 AI 的状态都能一眼看到，不需横向滚动。 */}
+      <div className="ai-sister-connection-grid flex flex-wrap items-stretch gap-1">
         {providers.map((provider) => (
           <StatusStripItem
             key={provider}
@@ -560,6 +566,7 @@ function StatusStrip({
             setPaneRef={setPaneRef}
             activateProvider={activateProvider}
             reconnectProvider={reconnectProvider}
+            reloadProvider={reloadProvider}
             openingProvider={openingProvider}
             onChipClick={onChipClick}
             roleLabel={providerRoleLabels?.[provider]}
@@ -582,6 +589,7 @@ function StatusStripItem({
   openingProvider,
   onChipClick,
   roleLabel,
+  reloadProvider,
 }: {
   provider: AIProvider;
   state: ProviderState;
@@ -591,6 +599,7 @@ function StatusStripItem({
   setPaneRef: (provider: AIProvider, el: HTMLElement | null) => void;
   activateProvider: (provider: AIProvider) => Promise<void>;
   reconnectProvider: (provider: AIProvider) => Promise<void>;
+  reloadProvider: (provider: AIProvider) => Promise<void>;
   openingProvider?: AIProvider;
   onChipClick?: (provider: AIProvider) => void;
   roleLabel?: string;
@@ -598,6 +607,7 @@ function StatusStripItem({
   const { t } = useI18n();
   const status = chipState(state, presentation, t);
   const stuck = isStuckProvider(state);
+  const stale = isStaleProvider(state);
   const accessibleLabel = `${AI_PROVIDERS[provider].name}${roleLabel ? ` (${roleLabel})` : ''}: ${status.label}${
     stuck ? ` · ${t('provider.clickToRecover')}` : ''
   }${scrollFocused ? ` · ${t('provider.currentlyReading')}` : ''}`;
@@ -612,39 +622,55 @@ function StatusStripItem({
   };
 
   return (
-    <button
-      type="button"
-      ref={(el) => setPaneRef(provider, el)}
-      aria-label={accessibleLabel}
-      aria-pressed={centered}
-      title={stuck || scrollFocused || roleLabel ? accessibleLabel : undefined}
-      disabled={state.webview === 'creating' || openingProvider !== undefined}
-      className={`ai-sister-provider-card relative min-w-0 rounded border px-2 py-1.5 text-left transition-colors disabled:cursor-wait disabled:opacity-70 ${
-        centered
-          ? 'cursor-default border-sky-400 bg-sky-50 dark:border-sky-700 dark:bg-sky-950/40'
-          : 'cursor-pointer border-zinc-200 bg-zinc-50 hover:border-sky-400 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-sky-700'
-      }`}
-      onClick={focusProvider}
-    >
-      {scrollFocused ? (
-        <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-sky-600 dark:bg-sky-400" aria-hidden="true" />
-      ) : null}
-      <span className="flex min-w-0 items-center gap-2">
-        <AiSisterAvatar provider={provider} size="md" active={state.thinking} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs font-medium text-zinc-900 dark:text-zinc-100">{AI_PROVIDERS[provider].name}</span>
-          <span className="mt-1 flex min-w-0 items-center gap-1">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${status.dotClassName}`} aria-hidden="true" />
-            <span className={`min-w-0 truncate text-[0.6875rem] ${status.className}`}>{openingProvider === provider ? t('connection.connecting') : status.label}</span>
+    <div className="relative min-w-[7rem] flex-1">
+      <button
+        type="button"
+        ref={(el) => setPaneRef(provider, el)}
+        aria-label={accessibleLabel}
+        aria-pressed={centered}
+        title={stuck || scrollFocused || roleLabel ? accessibleLabel : undefined}
+        disabled={state.webview === 'creating' || openingProvider !== undefined}
+        className={`ai-sister-provider-card relative h-full w-full min-w-0 rounded-md border px-2 py-1 text-left transition-colors disabled:cursor-wait disabled:opacity-70 ${
+          centered
+            ? 'cursor-default border-sky-400 bg-sky-50 dark:border-sky-700 dark:bg-sky-950/40'
+            : 'cursor-pointer border-zinc-200 bg-zinc-50 hover:border-sky-400 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-sky-700'
+        }`}
+        onClick={focusProvider}
+      >
+        {scrollFocused ? (
+          <span className="absolute left-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-sky-600 dark:bg-sky-400" aria-hidden="true" />
+        ) : null}
+        <span className="flex min-w-0 items-center gap-1.5">
+          <AiSisterAvatar provider={provider} size="sm" active={state.thinking} />
+          <span className="min-w-0 flex-1">
+            <span className="flex min-w-0 items-center gap-1">
+              <span className="min-w-0 truncate text-xs font-medium text-zinc-900 dark:text-zinc-100">{AI_PROVIDERS[provider].name}</span>
+              <span className={`h-2 w-2 shrink-0 rounded-full ${status.dotClassName}`} aria-hidden="true" />
+            </span>
+            <span className={`block min-w-0 truncate text-[0.6875rem] ${status.className}`}>{openingProvider === provider ? t('connection.connecting') : status.label}</span>
           </span>
           {roleLabel ? (
-            <span className="mt-1 block truncate rounded bg-sky-100/80 px-1 py-0.5 text-[0.625rem] font-medium leading-tight text-sky-800 dark:bg-sky-950/70 dark:text-sky-200">
+            <span className="shrink-0 rounded bg-sky-100/80 px-1 py-0.5 text-[0.625rem] font-medium leading-tight text-sky-800 dark:bg-sky-950/70 dark:text-sky-200">
               {roleLabel}
             </span>
           ) : null}
         </span>
-      </span>
-    </button>
+      </button>
+      {/* 「檢查中」代表頁面已載入但尚未確認可發送，重新載入是最便宜的修復方式。
+          用獨立按鈕而不是改變卡片點擊行為，卡片本身仍保有切換焦點／打開登入的原始用途。 */}
+      {stale ? (
+        <button
+          type="button"
+          className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded text-xs text-zinc-400 transition hover:bg-zinc-200 hover:text-zinc-700 disabled:cursor-wait disabled:opacity-60 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+          aria-label={`${AI_PROVIDERS[provider].name}: ${t('provider.reload')}`}
+          title={t('provider.reload')}
+          disabled={openingProvider !== undefined}
+          onClick={() => void reloadProvider(provider)}
+        >
+          <span aria-hidden="true">↻</span>
+        </button>
+      ) : null}
+    </div>
   );
 }
 

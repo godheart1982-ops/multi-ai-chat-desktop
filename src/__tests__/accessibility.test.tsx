@@ -29,4 +29,12 @@ describe('accessible interaction primitives', () => {
     expect(onDrag).toHaveBeenNthCalledWith(2, 16, 'end');
     expect(tree.props['aria-valuenow']).toBe(620);
   });
+
+  it('keeps a full-width hit area so the resizer stays draggable inside a flex wrapper', () => {
+    const html = renderToStaticMarkup(<Resizer label="Resize" onDrag={vi.fn()} value={192} min={160} max={420} />);
+
+    // An empty div inside a flex container collapses to zero content width, which silently
+    // removed the whole drag area from the conversation sidebar resizer.
+    expect(html).toContain('w-full');
+  });
 });

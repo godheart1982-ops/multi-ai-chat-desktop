@@ -38,6 +38,156 @@ textarea,
   box-shadow: 0 0 0 2px var(--transcript-provider-highlight);
 }
 
+/* 每家 AI 的气泡左侧色条（浅色 / 深色主题）。颜色取自 shared/constants.ts 的 AI_PROVIDERS[].color；
+   AI-Sister 主题在下方以更高优先级覆盖同一属性。 */
+.ai-sister-message[data-provider] {
+  border-left-width: 3px;
+  border-left-color: var(--provider-accent, #0284c7);
+}
+
+.ai-sister-message[data-provider='chatgpt'] {
+  --provider-accent: #10a37f;
+}
+
+.ai-sister-message[data-provider='claude'] {
+  --provider-accent: #d97706;
+}
+
+.ai-sister-message[data-provider='gemini'] {
+  --provider-accent: #4285f4;
+}
+
+.ai-sister-message[data-provider='grok'] {
+  --provider-accent: #e11d48;
+}
+
+.ai-sister-message[data-provider='meta'] {
+  --provider-accent: #0668e1;
+}
+
+.ai-sister-message[data-provider='kimi'] {
+  --provider-accent: #5256da;
+}
+
+.ai-sister-message[data-provider='deepseek'] {
+  --provider-accent: #4d6bfe;
+}
+
+.ai-sister-message[data-provider='doubao'] {
+  --provider-accent: #3278ff;
+}
+
+.ai-sister-message[data-provider='qwen'] {
+  --provider-accent: #7c5cff;
+}
+
+.ai-sister-message[data-provider='wenxin'] {
+  --provider-accent: #2932e1;
+}
+
+.ai-sister-message[data-provider='mistral'] {
+  --provider-accent: #ff7000;
+}
+
+/* 长文阅读宽度上限：默认面板宽度下不生效，放大消息面板时避免一行过长。 */
+.transcript-measure {
+  max-width: 52em;
+}
+
+/* 浅色 / 深色主题的完整配色变量。AI-Sister 主题在下方用自己的变量覆盖同一批表面，
+   所以这里的规则一律用 :not(.ai-sister) 限定，避免两套主题互相覆盖。
+   取值与 Tailwind zinc/sky 预设一致，只是把散落的类名收敛成可调的一组 token。 */
+:root {
+  --surface-app: #ffffff;
+  --surface-panel: #fafafa;
+  --surface-raised: #ffffff;
+  --border-subtle: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text-primary: #18181b;
+  --text-secondary: #3f3f46;
+  --text-muted: #71717a;
+  --accent: #0284c7;
+  --accent-border: #7dd3fc;
+  --accent-surface: #f0f9ff;
+  --accent-text: #0369a1;
+  --focus-ring: #0284c7;
+  --scrollbar-thumb: rgba(113, 113, 122, 0.45);
+}
+
+html.dark {
+  --surface-app: #09090b;
+  --surface-panel: #18181b;
+  --surface-raised: #09090b;
+  --border-subtle: #27272a;
+  --border-strong: #3f3f46;
+  --text-primary: #f4f4f5;
+  --text-secondary: #d4d4d8;
+  --text-muted: #71717a;
+  --accent: #38bdf8;
+  --accent-border: #075985;
+  --accent-surface: #082f49;
+  --accent-text: #bae6fd;
+  --focus-ring: #38bdf8;
+  --scrollbar-thumb: rgba(113, 113, 122, 0.6);
+}
+
+html:not(.ai-sister) body {
+  background: var(--surface-app);
+}
+
+html:not(.ai-sister) .app-shell {
+  background: var(--surface-app);
+  color: var(--text-primary);
+}
+
+html:not(.ai-sister) .ai-sister-left-shell,
+html:not(.ai-sister) .ai-sister-conversation-workspace {
+  border-color: var(--border-subtle);
+  background: var(--surface-app);
+}
+
+html:not(.ai-sister) .ai-sister-session-sidebar {
+  border-color: var(--border-subtle);
+  background: var(--surface-panel);
+}
+
+/* 货架原本是半透明底色，用 color-mix 保留同样的透明度。 */
+html:not(.ai-sister) .ai-sister-workflow-shelf {
+  border-color: var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-panel) 80%, transparent);
+}
+
+html.dark:not(.ai-sister) .ai-sister-workflow-shelf {
+  background: color-mix(in srgb, var(--surface-panel) 70%, transparent);
+}
+
+html:not(.ai-sister) .ai-sister-conversation-toolbar,
+html:not(.ai-sister) .ai-sister-conversation-transcript,
+html:not(.ai-sister) .ai-sister-conversation-composer {
+  border-color: var(--border-subtle);
+}
+
+html:not(.ai-sister) .ai-sister-conversation-transcript {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+html:not(.ai-sister) .ai-sister-connections {
+  border-color: var(--border-subtle);
+  background: var(--surface-raised);
+}
+
+/* 只改上/右/下边框，左侧色条由 data-provider 规则提供，不能被 border-color 盖掉。 */
+html:not(.ai-sister) .ai-sister-message {
+  border-top-color: var(--border-subtle);
+  border-right-color: var(--border-subtle);
+  border-bottom-color: var(--border-subtle);
+  background: var(--surface-panel);
+}
+
+html:not(.ai-sister) :focus-visible {
+  outline-color: var(--focus-ring);
+}
+
 html.ai-sister {
   color-scheme: dark;
   --ai-sister-ink: #f8f7ff;

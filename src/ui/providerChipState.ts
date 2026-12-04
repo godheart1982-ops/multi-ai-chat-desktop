@@ -30,6 +30,23 @@ export function isStuckProvider(state: ProviderState, nowMs = Date.now()): boole
   );
 }
 
+/**
+ * Loaded and otherwise healthy, but not yet confirmed sendable. A reload is the cheapest recovery,
+ * so this is exactly the state that offers the one-click refresh. Adapter, bridge, login and
+ * answering states are excluded because each already has its own action.
+ */
+export function isStaleProvider(state: ProviderState): boolean {
+  return (
+    state.webview === 'loaded'
+    && state.adapter !== 'broken'
+    && state.bridge !== 'degraded'
+    && state.login !== 'logged_out'
+    && state.login !== 'blocked'
+    && !state.thinking
+    && !isSendable(state)
+  );
+}
+
 export function chipState(
   state: ProviderState,
   presentation: WebviewPresentationState = 'side',
@@ -77,7 +94,7 @@ export function chipState(
       dotClassName: 'animate-pulse bg-blue-500 dark:bg-blue-400',
     };
   }
-  if (!isSendable(state)) {
+  if (isStaleProvider(state)) {
     return {
       label: t('connection.stale'),
       className: 'border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300',

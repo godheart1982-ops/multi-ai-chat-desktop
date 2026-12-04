@@ -28,6 +28,8 @@ export interface ConversationSession {
   updatedAt: number;
   mode: ChatMode;
   presetId?: WorkflowPresetId;
+  /** Pinned sessions sort above the rest; older saved sessions without the field stay unpinned. */
+  pinned?: boolean;
   messages: ConversationSessionMessage[];
 }
 
@@ -193,6 +195,7 @@ export function normalizeConversationSession(value: unknown): ConversationSessio
     updatedAt,
     mode,
     ...(presetId ? { presetId } : {}),
+    ...(value.pinned === true ? { pinned: true } : {}),
     messages,
   };
 }
@@ -262,6 +265,32 @@ export function removeConversationSession(
   sessionId: string,
 ): ConversationSession[] {
   return normalizeConversationSessions(sessions.filter((session) => session.id !== sessionId));
+}
+
+/**
+ * Renaming keeps the session in place; an empty title falls back to the first user message through
+ * normalizeSessionTitle, so the list never shows a blank row.
+ */
+export function renameConversationSession(
+  sessions: readonly ConversationSession[],
+  sessionId: string,
+  title: string,
+): ConversationSession[] {
+  const normalized = normalizeConversationSessions(sessions);
+  const target = normalized.find((session) => session.id === sessionId);
+  if (!target) return normalized;
+  return upsertConversationSession(normalized, { ...target, title });
+}
+
+export function togglePinConversationSession(
+  sessions: readonly ConversationSession[],
+  sessionId: string,
+): ConversationSession[] {
+  const normalized = normalizeConversationSessions(sessions);
+  const target = normalized.find((session) => session.id === sessionId);
+  if (!target) return normalized;
+  const { pinned, ...rest } = target;
+  return upsertConversationSession(normalized, pinned === true ? rest : { ...rest, pinned: true });
 }
 
 export function loadConversationSessions(storage?: ConversationSessionStorage): ConversationSession[] {
@@ -361,6 +390,8 @@ function isMoreRecent(candidate: ConversationSession, current: ConversationSessi
 }
 
 function compareMostRecentFirst(left: ConversationSession, right: ConversationSession): number {
+  const pinnedOrder = Number(right.pinned === true) - Number(left.pinned === true);
+  if (pinnedOrder !== 0) return pinnedOrder;
   return right.updatedAt - left.updatedAt || right.createdAt - left.createdAt || left.id.localeCompare(right.id);
 }
 
