@@ -28,7 +28,7 @@ export function TranscriptOutline({
         <button
           key={entry.index}
           type="button"
-          className="rounded-full border border-zinc-200 bg-white px-2 py-0.5 text-[0.6875rem] text-zinc-600 transition hover:border-sky-400 hover:text-sky-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-sky-700 dark:hover:text-sky-200"
+          className="ds-pill"
           onClick={() => onJump(entry.index)}
         >
           {entry.label}

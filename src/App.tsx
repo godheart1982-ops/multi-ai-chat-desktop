@@ -2269,7 +2269,7 @@ export default function App() {
       >
         <div
           aria-hidden={messagesMaximized || undefined}
-          className={`ai-sister-left-shell flex min-h-0 min-w-0 border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 ${
+          className={`ai-sister-left-shell flex min-h-0 min-w-0 border-r ${
             messagesMaximized ? 'invisible overflow-hidden pointer-events-none' : ''
           }`}
         >
@@ -2322,7 +2322,7 @@ export default function App() {
             <section
               id="workflow-control-shelf"
               aria-label={translate('preset.catalog.aria')}
-              className={`ai-sister-workflow-shelf max-h-[42vh] shrink-0 overflow-auto border-b border-zinc-200 bg-zinc-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-900/70 ${
+              className={`ai-sister-workflow-shelf ds-shelf max-h-[42vh] shrink-0 overflow-auto border-b px-3 py-2.5 ${
                 stageExpanded && !checkpoint && !(stepTimeout && !stepTimeout.timedOut) ? 'hidden' : ''
               }`}
             >
@@ -2418,27 +2418,25 @@ export default function App() {
           />
         </div>
 
-        <section className="ai-sister-conversation-workspace flex min-h-0 min-w-0 flex-col border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4">
-          <div className="ai-sister-conversation-toolbar border-b border-zinc-200 dark:border-zinc-800 pb-3">
+        <section className="ai-sister-conversation-workspace flex min-h-0 min-w-0 flex-col border-l px-4 py-3">
+          <div className="ai-sister-conversation-toolbar ds-toolbar border-b pb-2.5">
             <div className="flex flex-wrap items-start gap-3">
               {/* The floor is what makes the row wrap: at min-w-0 this block collapses instead, so the
                   buttons keep squeezing the badge and flex-wrap never fires. */}
               <div className="min-w-[11rem] flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="ai-sister-mode-badge shrink-0 border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950 px-2 py-1 text-xs font-medium text-sky-700 dark:text-sky-100">
+                  <span className="ai-sister-mode-badge ds-mode-badge shrink-0">
                     <span className="mr-1">{presetId === 'brainstorm' ? '✨' : CHAT_MODES[mode].icon}</span>
                     {presetId === 'brainstorm' ? translate(presetForId(presetId).displayNameKey) : translate(MODE_NAME_KEYS[mode])}
                   </span>
-                  <span className="min-w-0 truncate text-xs text-zinc-600 dark:text-zinc-400">{workflowStatus || translate('processTrace.settled')}</span>
+                  <span className="ds-status min-w-0 truncate">{workflowStatus || translate('processTrace.settled')}</span>
                 </div>
               </div>
               {/* One group, so the controls wrap as a block and stay right-aligned on the new row. */}
               <div className="ml-auto flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className={`flex h-7 items-center justify-center gap-1.5 rounded-md border px-2 text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
-                    replayDrawerOpen ? 'border-sky-400 bg-sky-50 dark:border-sky-800 dark:bg-sky-950' : 'border-zinc-300 dark:border-zinc-700'
-                  }`}
+                  className="ds-btn ds-btn--ghost ds-btn--sm"
                   aria-label={translate('replay.historyToggle')}
                   title={translate('replay.historyToggle')}
                   aria-expanded={replayDrawerOpen}
@@ -2454,7 +2452,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="ds-btn ds-btn--ghost ds-btn--sm"
                   title={`${translate('header.exportMarkdown')} (Ctrl+E)`}
                   onClick={() => void exportConversation()}
                   disabled={messages.length === 0 || sharing}
@@ -2463,9 +2461,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  className={`flex h-7 w-7 items-center justify-center rounded-md border text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
-                    messagesMaximized ? 'border-sky-400 bg-sky-50 dark:border-sky-800 dark:bg-sky-950' : 'border-zinc-300 dark:border-zinc-700'
-                  }`}
+                  className="ds-btn ds-btn--ghost ds-btn--sm ds-btn--icon"
                   aria-label={translate(messagesMaximized ? 'header.restoreMessages' : 'header.maximizeMessages')}
                   title={translate(messagesMaximized ? 'header.restoreMessages' : 'header.maximizeMessages')}
                   aria-pressed={messagesMaximized}
@@ -2487,7 +2483,7 @@ export default function App() {
                     </svg>
                   )}
                 </button>
-                <button type="button" className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800" title={`${translate('header.settings')} (Ctrl+,)`} onClick={() => setSettingsOpen(true)}>
+                <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" title={`${translate('header.settings')} (Ctrl+,)`} onClick={() => setSettingsOpen(true)}>
                   {translate('header.settings')}
                 </button>
               </div>
@@ -2496,7 +2492,7 @@ export default function App() {
           <div
             id="replay-history-panel"
             hidden={!replayDrawerOpen}
-            className="mt-3 border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 pb-3"
+            className="ds-panel mt-3 px-3 pb-3"
           >
             <ReplayPanel
               ref={replayPanelRef}
@@ -2540,7 +2536,7 @@ export default function App() {
             <TranscriptOutline entries={transcriptOutline} locale={locale} onJump={jumpToTranscriptGroup} />
             <div
               ref={transcriptRef}
-              className="ai-sister-conversation-transcript min-h-0 flex-1 overflow-auto border-y border-zinc-200 dark:border-zinc-800 py-3"
+              className="ai-sister-conversation-transcript ds-transcript ds-scroll min-h-0 flex-1 overflow-auto border-y py-3"
               onScroll={(event) => {
                 transcriptStickToEndRef.current = isTranscriptNearEnd(event.currentTarget);
                 handleTranscriptScroll();
@@ -2553,7 +2549,7 @@ export default function App() {
             <div className="pointer-events-none absolute bottom-4 right-3 flex flex-col gap-1.5">
               <button
                 type="button"
-                className="pointer-events-auto grid h-7 w-7 place-items-center rounded-md border border-zinc-300 bg-white/90 text-xs text-zinc-600 shadow-sm transition hover:border-sky-400 hover:text-sky-700 dark:border-zinc-700 dark:bg-zinc-900/90 dark:text-zinc-300 dark:hover:border-sky-700 dark:hover:text-sky-200"
+                className="ds-fab pointer-events-auto"
                 aria-label={translate('transcript.scrollToTop')}
                 title={translate('transcript.scrollToTop')}
                 onClick={scrollTranscriptToTopEdge}
@@ -2562,7 +2558,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                className="pointer-events-auto grid h-7 w-7 place-items-center rounded-md border border-zinc-300 bg-white/90 text-xs text-zinc-600 shadow-sm transition hover:border-sky-400 hover:text-sky-700 dark:border-zinc-700 dark:bg-zinc-900/90 dark:text-zinc-300 dark:hover:border-sky-700 dark:hover:text-sky-200"
+                className="ds-fab pointer-events-auto"
                 aria-label={translate('transcript.scrollToBottom')}
                 title={translate('transcript.scrollToBottom')}
                 onClick={scrollTranscriptToBottomEdge}
@@ -2571,7 +2567,7 @@ export default function App() {
               </button>
             </div>
           </div>
-          <div className="ai-sister-conversation-composer shrink-0 border-t border-zinc-200 pt-2 dark:border-zinc-800">
+          <div className="ai-sister-conversation-composer ds-composer-shell shrink-0 border-t">
             <InputBar
               onSend={send}
               onCancel={cancelWorkflow}
@@ -2685,19 +2681,20 @@ export const ChatMessage = memo(function ChatMessage({
 
   return (
     <article
-      className="ai-sister-message border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 p-3"
+      className="ai-sister-message ds-entry border"
       data-provider={isProvider ? p : undefined}
     >
-      <div className="mb-1 flex items-center gap-2">
+      <div className="ds-entry__head">
+        {isProvider ? <span className="ds-entry__dot" aria-hidden="true" /> : null}
         {isProvider ? <AiSisterAvatar provider={p as AIProvider} active={thinking} size="md" /> : null}
-        <div className="min-w-0 flex-1 truncate text-xs uppercase text-zinc-500 dark:text-zinc-500">
+        <div className="ds-entry__author min-w-0 flex-1 truncate uppercase">
           {bubbleAuthorLabel(message)}
           {message.modeRole ? ` · ${message.modeRole}` : ''}
           {statusLabel ? ` ${statusLabel}` : ''}
         </div>
         <button
           type="button"
-          className="shrink-0 rounded px-1 text-xs text-zinc-400 transition hover:bg-zinc-200 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+          className="ds-icon-btn shrink-0"
           aria-expanded={!collapsed}
           aria-label={toggleLabel}
           title={toggleLabel}
@@ -2708,7 +2705,7 @@ export const ChatMessage = memo(function ChatMessage({
         {message.content ? (
           <button
             type="button"
-            className="shrink-0 rounded px-1 text-[0.6875rem] text-zinc-400 transition hover:bg-zinc-200 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="ds-icon-btn ds-icon-btn--auto shrink-0"
             aria-label={translateKey('transcript.copy', locale)}
             title={translateKey('transcript.copy', locale)}
             onClick={() => void copyContent()}
@@ -2720,7 +2717,7 @@ export const ChatMessage = memo(function ChatMessage({
       {collapsed ? null : thinking ? (
         <div className="whitespace-pre-wrap text-sm italic text-zinc-500 dark:text-zinc-500">{translateKey('chat.thinking', locale)}</div>
       ) : (
-        <div className="transcript-measure text-sm">
+        <div className="transcript-measure ds-prose ds-prose--compact">
           <MarkdownText text={message.content} diagrams={message.diagrams} />
         </div>
       )}
@@ -2743,7 +2740,7 @@ export const ChatArea = memo(function ChatArea({
   if (messages.length === 0) {
     const anyReady = (Object.keys(states) as AIProvider[]).some((provider) => isSendable(states[provider]));
     return (
-      <div className="grid min-h-32 place-items-center p-6 text-center" role="status">
+      <div className="ds-empty grid min-h-32 place-items-center p-6 text-center" role="status">
         <div>
           <div className="text-sm font-medium text-zinc-700 dark:text-zinc-200">{translateKey('chat.noMessages', locale)}</div>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
@@ -2756,9 +2753,9 @@ export const ChatArea = memo(function ChatArea({
   const groups = groupTranscriptMessages(messages);
 
   return (
-    <div ref={rootRef} className="space-y-3 p-2">
+    <div ref={rootRef} className="space-y-2.5">
       {groups.map((group, index) => (
-        <div key={group.key} data-transcript-group={index} className="space-y-3">
+        <div key={group.key} data-transcript-group={index} className="space-y-2.5">
           {group.messages.map((message) => {
             const p = message.provider;
             const isProvider = typeof p === 'string' && p in AI_PROVIDERS;

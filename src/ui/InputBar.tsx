@@ -172,18 +172,16 @@ export function InputBar({
 
   return (
     <div
-      className={`mt-3 space-y-2 rounded border p-2 transition-colors ${
-        showDropActive ? 'border-emerald-400 dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20' : 'border-transparent'
-      }`}
+      className={`ds-composer mt-3 space-y-2 ${showDropActive ? 'ds-composer--drop border-emerald-500' : ''}`}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <div className="flex gap-2">
+      <div className="flex items-end gap-2">
         <textarea
           ref={textareaRef}
-          className="min-h-12 flex-1 resize-none rounded-md border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 p-2 text-sm outline-none focus:border-emerald-500 disabled:opacity-50"
+          className="ds-composer__input"
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
@@ -200,7 +198,7 @@ export function InputBar({
         {(disabled || sendBlocked) && onConnect ? (
           <button
             type="button"
-            className="rounded-md border border-sky-300 bg-sky-50 px-3 text-sm font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900"
+            className="ds-btn ds-btn--outline"
             onClick={onConnect}
           >
             {t('input.connectAction', locale)}
@@ -216,23 +214,27 @@ export function InputBar({
         />
         <button
           type="button"
-          className="rounded-md border border-zinc-300 dark:border-zinc-700 px-3 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="ds-btn ds-btn--ghost"
           onClick={() => fileInputRef.current?.click()}
           disabled={insertDisabled}
         >
           {isReadingFile ? t('input.reading', locale) : t('input.insertFile', locale)}
         </button>
         {isProcessing ? (
-          <button type="button" className="rounded-md border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-950 px-3 text-sm text-red-800 dark:text-red-100 hover:bg-red-100 dark:hover:bg-red-900" onClick={onCancel}>
+          <button type="button" className="ds-btn ds-btn--danger" onClick={onCancel}>
             {t('input.stop', locale)}
           </button>
         ) : null}
         <button
           type="button"
-          className="rounded-md border border-emerald-300 dark:border-emerald-700 bg-emerald-600 text-white dark:bg-emerald-900 dark:text-zinc-100 px-4 text-sm hover:bg-emerald-700 dark:hover:bg-emerald-800 disabled:border-zinc-300 dark:disabled:border-zinc-700 disabled:bg-zinc-100 dark:disabled:bg-zinc-900 disabled:text-zinc-400 dark:disabled:text-zinc-600"
+          className="ds-btn ds-btn--primary ds-btn--lg"
           onClick={() => void submit()}
           disabled={sendDisabled}
         >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 12h14" />
+            <path d="m12 5 7 7-7 7" />
+          </svg>
           {isSubmitting ? t('input.preparing', locale) : t('input.send', locale)}
         </button>
       </div>
@@ -241,12 +243,8 @@ export function InputBar({
           {attachmentChips.map((chip) => (
             <div
               key={chip.id}
-              className={`flex max-w-full items-center gap-2 rounded-md border px-2 py-1 text-xs ${
-                chip.phase === 'error'
-                  ? 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950 text-red-800 dark:text-red-200'
-                  : chip.phase === 'reading'
-                    ? 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-500 dark:text-zinc-500'
-                    : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300'
+              className={`ds-chip flex max-w-full items-center gap-2 ${
+                chip.phase === 'error' ? 'ds-chip--danger' : chip.phase === 'reading' ? 'ds-chip--muted' : ''
               }`}
             >
               <span className="max-w-48 truncate" title={attachmentChipName(chip)}>
@@ -263,7 +261,7 @@ export function InputBar({
               ) : null}
               <button
                 type="button"
-                className="shrink-0 text-base leading-none text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
+                className="ds-icon-btn shrink-0"
                 onClick={() => removeAttachmentChip(chip.id)}
                 disabled={isProcessing}
                 aria-label={`${t('input.removeFile', locale)} ${attachmentChipName(chip)}`}
@@ -275,7 +273,7 @@ export function InputBar({
         </div>
       ) : null}
       {attachmentError ? (
-        <div className="border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950 px-3 py-2 text-xs text-red-800 dark:text-red-200" role="alert">
+        <div className="rounded-md border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950 px-3 py-2 text-xs text-red-800 dark:text-red-200" role="alert">
           {attachmentError}
         </div>
       ) : null}

@@ -143,7 +143,7 @@ export function FocusPane({
     // overflow-y-auto 是極端小視窗下的逃生口，讓連線列在被擠壓時仍可捲到；
     // 捲動時原生 webview 的錨點只是換位置、尺寸不變，ResizeObserver 不會觸發，
     // 故用 onScroll（見 onFocusScroll）即時重新同步 webview 座標。
-    <aside className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-white dark:bg-zinc-950 p-3" onScroll={onFocusScroll}>
+    <aside className="ds-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3" onScroll={onFocusScroll}>
       {effectiveStageExpanded ? null : (
         <StatusStrip
           centeredProvider={centeredProvider}
@@ -194,11 +194,11 @@ export function FocusPane({
       )}
 
       {providerAction?.status === 'error' ? (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" role="alert">
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" role="alert">
           <span>{formatI18n(t(providerAction.action === 'report' ? 'provider.reportFailed' : 'provider.openFailed'), { provider: AI_PROVIDERS[providerAction.provider].name })}</span>
           <button
             type="button"
-            className="shrink-0 rounded border border-red-400 px-2 py-1 font-medium hover:bg-red-100 dark:border-red-700 dark:hover:bg-red-900"
+            className="ds-btn ds-btn--danger ds-btn--sm shrink-0"
             onClick={() => void runProviderAction(providerAction.provider, providerAction.action)}
           >
             {t('provider.retry')}
@@ -230,7 +230,7 @@ function FirstRunPanel({
     <section
       ref={setCenterStageRef}
       aria-labelledby="first-run-title"
-      className="ai-sister-first-run grid min-h-[160px] flex-1 place-items-center overflow-auto rounded-lg border border-zinc-200 bg-gradient-to-b from-sky-50 to-white p-4 dark:border-zinc-800 dark:from-sky-950/30 dark:to-zinc-950"
+      className="ai-sister-first-run ds-panel ds-panel--sunken grid min-h-[160px] flex-1 place-items-center overflow-auto rounded-lg border p-6"
     >
       <div className="w-full max-w-2xl text-center">
         <div className="ai-sister-onboarding-star mx-auto grid h-12 w-12 place-items-center rounded-full bg-sky-100 text-2xl dark:bg-sky-950" aria-hidden="true">
@@ -247,7 +247,7 @@ function FirstRunPanel({
               <button
                 key={provider}
                 type="button"
-                className="rounded-md border border-zinc-300 bg-white px-4 py-3 text-left text-sm font-medium shadow-sm transition hover:border-sky-500 hover:bg-sky-50 disabled:cursor-wait disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-sky-600 dark:hover:bg-sky-950/50"
+                className="ds-btn ds-btn--outline ds-btn--lg ds-btn--start text-left"
                 disabled={openingProvider !== undefined}
                 onClick={() => void activateProvider(provider)}
               >
@@ -260,7 +260,7 @@ function FirstRunPanel({
             );
           })}
         </div>
-        <p className="ai-sister-onboarding-hint mt-4 text-xs text-zinc-500 dark:text-zinc-400">{t('onboarding.hint')}</p>
+        <p className="ai-sister-onboarding-hint ds-hint mt-4 text-xs">{t('onboarding.hint')}</p>
       </div>
     </section>
   );
@@ -338,28 +338,28 @@ function FocusStage({
 
   return (
     <section
-      className="ai-sister-focus-stage flex min-h-[160px] flex-1 flex-col overflow-hidden border border-sky-300 dark:border-sky-900 bg-zinc-50 dark:bg-zinc-900"
+      className="ai-sister-focus-stage ds-stage flex min-h-[160px] flex-1 flex-col overflow-hidden border"
       onPointerDownCapture={() => onManualFocusControl(provider)}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-sky-300 dark:border-sky-900 px-3 py-2 text-sm">
+      <div className="ds-stage__head flex items-center justify-between gap-2 border-b px-3 py-2 text-sm">
         <span className="flex min-w-0 items-center gap-2 truncate">
           <AiSisterAvatar provider={provider} size="sm" active={state.thinking} />
           <span className="truncate">{AI_PROVIDERS[provider].name}</span>
         </span>
         <div className="flex flex-wrap justify-end gap-2 text-xs">
           {centerSurface === 'text' ? (
-            <button type="button" className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800" onClick={onEnlargeCenter}>
+            <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" onClick={onEnlargeCenter}>
               {t('provider.realPage')}
             </button>
           ) : (
-            <button type="button" className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800" onClick={onCollapseCenter}>
+            <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" onClick={onCollapseCenter}>
               {t('provider.textView')}
             </button>
           )}
           {onToggleStageExpanded ? (
             <button
               type="button"
-              className="rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="ds-btn ds-btn--ghost ds-btn--sm"
               aria-pressed={stageExpanded}
               onClick={onToggleStageExpanded}
             >
@@ -369,7 +369,7 @@ function FocusStage({
           {showLoginCta ? (
             <button
               type="button"
-              className="rounded-md border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950 px-2 py-1 text-amber-800 dark:text-amber-100 hover:bg-amber-100 dark:hover:bg-amber-900"
+              className="ds-btn ds-btn--warning ds-btn--sm"
               onClick={() => void onOpenLogin(provider)}
             >
               {t('provider.login')}
@@ -378,7 +378,7 @@ function FocusStage({
           <div ref={moreMenuRef} className="relative">
             <button
               type="button"
-              className="min-w-8 rounded-md border border-zinc-300 dark:border-zinc-700 px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="ds-btn ds-btn--ghost ds-btn--sm ds-btn--icon"
               aria-label={t('provider.moreActions')}
               aria-haspopup="menu"
               aria-expanded={moreMenuOpen}
@@ -391,12 +391,12 @@ function FocusStage({
               <div
                 id={moreMenuId}
                 role="menu"
-                className="absolute right-0 z-20 mt-1 min-w-32 border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-1 shadow-lg"
+                className="ds-menu absolute right-0 z-20 mt-1 min-w-32"
               >
                 <button
                   type="button"
                   role="menuitem"
-                  className="block w-full px-2 py-1.5 text-left text-xs text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="ds-menu__item"
                   onClick={() => {
                     setMoreMenuOpen(false);
                     void onReload(provider);
@@ -408,7 +408,7 @@ function FocusStage({
                 <button
                   type="button"
                   role="menuitem"
-                  className="block w-full px-2 py-1.5 text-left text-xs text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="ds-menu__item"
                   onClick={() => {
                     setMoreMenuOpen(false);
                     void reportProvider(provider);
@@ -440,7 +440,7 @@ function FocusStage({
       {(provider === 'gemini' || provider === 'grok') && state.login === 'blocked' ? (
         <div className="flex items-center justify-between gap-2 border-b border-amber-300 dark:border-amber-900 bg-amber-50 dark:bg-amber-950 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
           <span>{t(provider === 'grok' ? 'provider.grokChallengeActive' : 'provider.embeddedLoginBlocked')}</span>
-          <button type="button" className="rounded-md border border-amber-300 dark:border-amber-700 px-2 py-1 hover:bg-amber-100 dark:hover:bg-amber-900" onClick={() => void onOpenInBrowser(provider)}>
+          <button type="button" className="ds-btn ds-btn--warning ds-btn--sm" onClick={() => void onOpenInBrowser(provider)}>
             {t('provider.openInBrowser')}
           </button>
         </div>
@@ -453,7 +453,7 @@ function FocusStage({
               {t('provider.opening')} {AI_PROVIDERS[provider].name}
             </div>
           ) : (
-            <button type="button" className="rounded-md border border-sky-500 bg-sky-50 px-4 py-2 text-sm font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-100 dark:hover:bg-sky-900" onClick={() => void activateProvider(provider)}>
+            <button type="button" className="ds-btn ds-btn--primary ds-btn--lg" onClick={() => void activateProvider(provider)}>
               {t('provider.open')} {AI_PROVIDERS[provider].name}
             </button>
           )}
@@ -506,8 +506,8 @@ export function TextCenterView({
 
   if (centerText) {
     return (
-      <div className="flex-1 overflow-auto p-3 text-zinc-900 dark:text-zinc-100">
-        <div className="text-sm">
+      <div className="ds-doc ds-scroll flex-1 overflow-auto">
+        <div className="ds-doc__body ds-prose">
           <MarkdownText text={centerText} diagrams={centerDiagrams} />
         </div>
       </div>
@@ -546,15 +546,15 @@ function StatusStrip({
 }) {
   const { t } = useI18n();
   return (
-    <section aria-labelledby="provider-connections-title" className="ai-sister-connections mb-3 shrink-0 rounded-md border border-zinc-200 bg-white px-2 py-1.5 dark:border-zinc-800 dark:bg-zinc-950">
-      <div className="mb-1.5 flex items-baseline justify-between gap-3 px-0.5">
-        <h2 id="provider-connections-title" className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">{t('provider.connections')}</h2>
-        <span className="text-[0.6875rem] text-zinc-500 dark:text-zinc-400">{t('provider.connectionsHint')}</span>
+    <section aria-labelledby="provider-connections-title" className="ai-sister-connections mb-3 shrink-0 rounded-md border ds-panel ds-panel--sunken px-2.5 py-2">
+      <div className="mb-2 flex items-baseline justify-between gap-3 px-0.5">
+        <h2 id="provider-connections-title" className="ds-label">{t('provider.connections')}</h2>
+        <span className="ds-hint">{t('provider.connectionsHint')}</span>
       </div>
       {/* 标签页：每家 AI 一个 tab，点一下就把它的页面切到下方舞台。刻意不用 role="tablist"/"tab"，
           因为每个 tab 同时是原生 webview 的锚点（setPaneRef）并带 aria-pressed，改语义会破坏既有行为。
           flex-wrap + min-w 让标签页按中间栏宽度自动换行，所有 AI 的状态都能一眼看到，不需横向滚动。 */}
-      <div className="ai-sister-connection-grid flex flex-wrap items-stretch gap-1">
+      <div className="ai-sister-connection-grid flex flex-wrap items-stretch gap-1 ds-provider-grid">
         {providers.map((provider) => (
           <StatusStripItem
             key={provider}
@@ -630,11 +630,7 @@ function StatusStripItem({
         aria-pressed={centered}
         title={stuck || scrollFocused || roleLabel ? accessibleLabel : undefined}
         disabled={state.webview === 'creating' || openingProvider !== undefined}
-        className={`ai-sister-provider-card relative h-full w-full min-w-0 rounded-md border px-2 py-1 text-left transition-colors disabled:cursor-wait disabled:opacity-70 ${
-          centered
-            ? 'cursor-default border-sky-400 bg-sky-50 dark:border-sky-700 dark:bg-sky-950/40'
-            : 'cursor-pointer border-zinc-200 bg-zinc-50 hover:border-sky-400 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-sky-700'
-        }`}
+        className={`ai-sister-provider-card ds-provider relative h-full w-full min-w-0 border ${centered ? 'cursor-default' : 'cursor-pointer'}`}
         onClick={focusProvider}
       >
         {scrollFocused ? (
@@ -650,7 +646,7 @@ function StatusStripItem({
             <span className={`block min-w-0 truncate text-[0.6875rem] ${status.className}`}>{openingProvider === provider ? t('connection.connecting') : status.label}</span>
           </span>
           {roleLabel ? (
-            <span className="shrink-0 rounded bg-sky-100/80 px-1 py-0.5 text-[0.625rem] font-medium leading-tight text-sky-800 dark:bg-sky-950/70 dark:text-sky-200">
+            <span className="ds-chip ds-chip--accent shrink-0">
               {roleLabel}
             </span>
           ) : null}
@@ -661,7 +657,7 @@ function StatusStripItem({
       {stale ? (
         <button
           type="button"
-          className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded text-xs text-zinc-400 transition hover:bg-zinc-200 hover:text-zinc-700 disabled:cursor-wait disabled:opacity-60 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+          className="ds-icon-btn absolute right-0.5 top-0.5"
           aria-label={`${AI_PROVIDERS[provider].name}: ${t('provider.reload')}`}
           title={t('provider.reload')}
           disabled={openingProvider !== undefined}

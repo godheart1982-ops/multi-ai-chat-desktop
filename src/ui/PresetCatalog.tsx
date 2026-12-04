@@ -63,12 +63,12 @@ export function PresetCatalog({
             activePresetId,
           })}
       {detailPreset ? (
-        <div className="ai-sister-preset-detail rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs dark:border-sky-900 dark:bg-sky-950/30">
+        <div className="ai-sister-preset-detail ds-callout border px-3 py-2 text-xs">
           <div className="font-semibold text-sky-900 dark:text-sky-100">{t(detailPreset.displayNameKey, locale)}</div>
           <p className="mt-1 leading-relaxed text-zinc-700 dark:text-zinc-300">{t(detailPreset.descriptionKey, locale)}</p>
           {/* Own row, wrapping: the cost label runs from a few words to a full line
               (brainstorm), so an inline pill laid the panel out differently per preset. */}
-          <span className="mt-2 inline-block rounded-full bg-white px-2 py-1 text-[0.6875rem] leading-relaxed text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300">
+          <span className="ds-chip mt-2">
             {presetCostLabel(detailPreset, locale, modeRoles)}
           </span>
         </div>
@@ -163,7 +163,7 @@ function renderPresetPills({
   activePresetId: WorkflowPresetId;
 }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="ds-segmented">
       {presets.map((preset) => {
         const selected = activePresetId === preset.id;
         const displayName = t(preset.displayNameKey, locale);
@@ -179,11 +179,7 @@ function renderPresetPills({
             disabled={disabled}
             aria-pressed={selected}
             title={tooltip || undefined}
-            className={`ai-sister-preset-card flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
-              selected
-                ? 'border-sky-500 bg-sky-50 text-sky-900 dark:bg-sky-950 dark:text-zinc-50'
-                : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600'
-            }`}
+            className="ai-sister-preset-card ds-segmented__item"
           >
             <span className="truncate">{displayName}</span>
             {readiness ? (

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -148,7 +149,15 @@ describe('N4 preset catalog', () => {
       <PresetCatalog mode="free" onSelectPreset={vi.fn()} locale="en" layout="sidebar" />,
     );
 
-    expect(html).toContain('flex flex-wrap gap-1.5');
+    // 侧栏模式改用设计系统的分段控件：样式层把它定义成可换行的 flex 行（不是网格），
+    // 所以这里既验证类名，也验证样式层仍然是「一行、自动换行」。
+    expect(html).toContain('ds-segmented');
+    const segmentedRule = readFileSync(new URL('../styles.css', import.meta.url), 'utf8').match(
+      /html:not\(\.ai-sister\) \.ds-segmented \{[^}]*\}/,
+    )?.[0];
+    expect(segmentedRule).toBeDefined();
+    expect(segmentedRule).toContain('display: flex');
+    expect(segmentedRule).toContain('flex-wrap: wrap');
     expect(html).not.toContain('grid-cols-2');
     expect(html).not.toContain('min-h-12');
     // The time estimate moves into the tooltip instead of taking a second line.

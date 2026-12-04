@@ -477,7 +477,7 @@ function renderBlocks(text: string, diagrams: ReadonlyMap<string, CapturedDiagra
     if (table) {
       const key = nextKey('table');
       blocks.push(
-        <div key={key} className="my-3 overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
+        <div key={key} className="ds-table-wrap my-3 overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
           <table className="min-w-full border-collapse text-left text-sm">
             <thead className="bg-zinc-100 dark:bg-zinc-900">
               <tr>

@@ -133,13 +133,13 @@ export function ConversationSidebar({
   return (
     <nav
       aria-label={labels.history}
-      className={`ai-sister-session-sidebar ${collapsed ? 'w-14' : width === undefined ? 'w-48' : 'shrink-0'} flex min-h-0 flex-col border-r border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900`}
+      className={`ai-sister-session-sidebar ds-sidebar ${collapsed ? 'w-14' : width === undefined ? 'w-48' : 'shrink-0'} flex min-h-0 flex-col border-r`}
       style={collapsed || width === undefined ? undefined : { width }}
     >
-      <div className="flex items-center gap-2 border-b border-zinc-200 p-2 dark:border-zinc-800">
+      <div className="ds-sidebar__head flex items-center gap-2 border-b px-3 py-2.5">
         <button
           type="button"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-md hover:bg-white focus-visible:outline-offset-2 dark:hover:bg-zinc-800"
+          className="ds-brand-btn shrink-0"
           aria-label={labels.toggle}
           title={labels.toggle}
           onClick={onToggle}
@@ -158,7 +158,7 @@ export function ConversationSidebar({
       <div className="p-2">
         <button
           type="button"
-          className={`${collapsed ? 'grid h-9 w-9 place-items-center p-0' : 'flex w-full items-center gap-2 px-3 py-2'} rounded-md border border-sky-300 bg-white text-sm font-medium text-sky-800 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-sky-800 dark:bg-zinc-950 dark:text-sky-200 dark:hover:bg-sky-950`}
+          className={`ds-btn ds-btn--primary ${collapsed ? 'ds-btn--icon' : 'ds-btn--block'}`}
           onClick={onNewConversation}
           disabled={disabled}
           aria-label={labels.newConversation}
@@ -171,29 +171,29 @@ export function ConversationSidebar({
 
       {!collapsed ? (
         <div className="flex min-h-0 flex-1 flex-col px-2 pb-2">
-          <h2 className="px-1 pb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{labels.history}</h2>
+          <h2 className="ds-label px-1 pb-2">{labels.history}</h2>
           {sessions.length > 0 ? (
             <input
               ref={(element) => {
                 if (searchInputRef) searchInputRef.current = element;
               }}
               type="search"
-              className="mb-2 w-full rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs outline-none focus:border-sky-500 dark:border-zinc-700 dark:bg-zinc-950"
+              className="ds-field ds-field--sm mb-2"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={labels.search}
               aria-label={labels.search}
             />
           ) : null}
-          <div className="min-h-0 flex-1 overflow-auto">
+          <div className="ds-scroll min-h-0 flex-1 overflow-auto">
             {sessions.length === 0 ? (
-              <div className="px-2 py-3 text-xs text-zinc-500 dark:text-zinc-400">{labels.empty}</div>
+              <div className="ds-empty px-2 py-3 text-xs">{labels.empty}</div>
             ) : groups.length === 0 ? (
-              <div className="px-2 py-3 text-xs text-zinc-500 dark:text-zinc-400">{labels.noResults}</div>
+              <div className="ds-empty px-2 py-3 text-xs">{labels.noResults}</div>
             ) : (
               groups.map((group) => (
                 <div key={group.key} className="mb-2">
-                  <h3 className="px-1 pb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+                  <h3 className="ds-label px-1 pb-1">
                     {labels[GROUP_LABEL_KEYS[group.key]]}
                   </h3>
                   <ol className="space-y-1">
@@ -203,7 +203,7 @@ export function ConversationSidebar({
                           <input
                             ref={renameInputRef}
                             type="text"
-                            className="min-w-0 flex-1 rounded-md border border-sky-400 bg-white px-2 py-2 text-xs outline-none dark:bg-zinc-950"
+                            className="ds-field ds-field--sm min-w-0 flex-1"
                             value={renameDraft}
                             aria-label={labels.rename}
                             onChange={(event) => setRenameDraft(event.target.value)}
@@ -221,21 +221,17 @@ export function ConversationSidebar({
                         ) : (
                           <button
                             type="button"
-                            className={`min-w-0 flex-1 rounded-md px-2 py-2 text-left transition ${
-                              session.id === activeSessionId
-                                ? 'bg-sky-100 text-sky-950 dark:bg-sky-950 dark:text-sky-100'
-                                : 'text-zinc-700 hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-800'
-                            }`}
+                            className="ds-session min-w-0 flex-1"
                             onClick={() => onSelectSession(session)}
                             onDoubleClick={() => startRename(session)}
                             disabled={disabled}
                             aria-current={session.id === activeSessionId ? 'page' : undefined}
                             title={onRenameSession ? labels.rename : undefined}
                           >
-                            <span className="block truncate text-xs font-medium">
+                            <span className="block truncate text-[0.8125rem] font-medium">
                               {session.title === DEFAULT_CONVERSATION_SESSION_TITLE ? labels.newConversation : session.title}
                             </span>
-                            <span className="mt-1 block text-[0.625rem] text-zinc-500 dark:text-zinc-400">
+                            <span className="ds-session__meta mt-0.5 block text-[0.6875rem]">
                               {new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(session.updatedAt)}
                             </span>
                           </button>
@@ -243,11 +239,7 @@ export function ConversationSidebar({
                         {onTogglePinSession ? (
                           <button
                             type="button"
-                            className={`shrink-0 rounded-md px-2 text-xs transition hover:bg-zinc-100 hover:text-zinc-700 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 ${
-                              session.pinned === true
-                                ? 'text-amber-500'
-                                : 'text-zinc-400 opacity-0 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 dark:text-zinc-500'
-                            }`}
+                            className={`ds-icon-btn shrink-0 ${session.pinned === true ? 'ds-icon-btn--pinned' : 'ds-icon-btn--reveal'}`}
                             aria-label={session.pinned === true ? labels.unpin : labels.pin}
                             title={session.pinned === true ? labels.unpin : labels.pin}
                             aria-pressed={session.pinned === true}
@@ -260,7 +252,7 @@ export function ConversationSidebar({
                         {pendingDeleteId === session.id ? (
                           <button
                             type="button"
-                            className="shrink-0 rounded-md border border-red-300 px-2 text-[0.625rem] font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-800 dark:text-red-200 dark:hover:bg-red-950"
+                            className="ds-btn ds-btn--danger ds-btn--sm shrink-0"
                             onClick={() => {
                               setPendingDeleteId(undefined);
                               onDeleteSession(session);
@@ -276,7 +268,7 @@ export function ConversationSidebar({
                         ) : (
                           <button
                             type="button"
-                            className="shrink-0 rounded-md px-2 text-xs text-zinc-400 opacity-0 transition hover:bg-red-50 hover:text-red-700 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-500 dark:hover:bg-red-950 dark:hover:text-red-200"
+                            className="ds-icon-btn ds-icon-btn--reveal ds-icon-btn--danger shrink-0"
                             onClick={() => setPendingDeleteId(session.id)}
                             disabled={disabled}
                             aria-label={labels.deleteConversation}

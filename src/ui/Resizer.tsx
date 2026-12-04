@@ -61,7 +61,7 @@ export function Resizer({
       aria-valuenow={value}
       tabIndex={0}
       // w-full 是必要的：放进 flex 容器时这个空 div 的内容宽度是 0，没有 w-full 就完全没有可拖拽区域。
-      className="h-full w-full cursor-col-resize bg-zinc-200/60 transition-colors hover:bg-sky-200 dark:bg-zinc-800/80 dark:hover:bg-sky-700"
+      className="ds-resizer h-full w-full cursor-col-resize"
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
     />

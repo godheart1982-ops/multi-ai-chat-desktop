@@ -578,6 +578,1088 @@ html.ai-sister .ai-sister-conversation-workspace button:not(:disabled):hover {
   }
 }
 
+/* ==========================================================================
+   设计系统层（默认浅色 / 深色主题）
+   --------------------------------------------------------------------------
+   目标：把圆角、间距、边框、阴影与按钮 / 分段控件 / 卡片 / 输入 / 文档排版收敛成一套
+   克制、专业的语言——少用硬边框，多用留白、浅底与层级分区，让界面从「开发中后台」
+   升级为成熟商业产品。
+   - 全部规则用 html:not(.ai-sister) 限定，默认主题与 AI-Sister 主题互不覆盖；
+     AI-Sister 在本文件末尾用同一批类名 + 自己的变量补齐，不会因为这次改造而失真。
+   - 只改外观：data-* / aria-* / 事件 / 结构全部保持原样。
+   ========================================================================== */
+
+:root {
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 8px 20px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --surface-sunken: #f4f4f5;
+  --surface-hover: #f4f4f5;
+  --divider: #e4e4e7;
+  --text-on-accent: #ffffff;
+  --accent-hover: #0369a1;
+  --ring: rgba(2, 132, 199, 0.16);
+  --success: #15803d;
+  --success-surface: #f0fdf4;
+  --warning: #b45309;
+  --warning-surface: #fffbeb;
+  --danger: #b91c1c;
+  --danger-surface: #fef2f2;
+}
+
+html.dark {
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 24px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --surface-sunken: #1f1f23;
+  --surface-hover: #27272a;
+  --divider: #27272a;
+  --text-on-accent: #06202e;
+  --accent-hover: #7dd3fc;
+  --ring: rgba(56, 189, 248, 0.24);
+  --success: #4ade80;
+  --success-surface: rgba(21, 128, 61, 0.2);
+  --warning: #fbbf24;
+  --warning-surface: rgba(180, 83, 9, 0.22);
+  --danger: #f87171;
+  --danger-surface: rgba(185, 28, 28, 0.22);
+}
+
+/* ---------- 按钮：主 / 次 / 幽灵 / 危险，四种层级一眼可分 ---------- */
+html:not(.ai-sister) .ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+html:not(.ai-sister) .ds-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+html:not(.ai-sister) .ds-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+html:not(.ai-sister) .ds-btn--sm {
+  height: 1.75rem;
+  padding: 0 0.5625rem;
+  font-size: 0.75rem;
+}
+
+html:not(.ai-sister) .ds-btn--lg {
+  height: 2.375rem;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+}
+
+html:not(.ai-sister) .ds-btn--icon {
+  width: 2rem;
+  padding: 0;
+}
+
+html:not(.ai-sister) .ds-btn--icon.ds-btn--sm {
+  width: 1.75rem;
+}
+
+html:not(.ai-sister) .ds-btn--block {
+  display: flex;
+  width: 100%;
+}
+
+html:not(.ai-sister) .ds-btn--ghost:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+html:not(.ai-sister) .ds-btn--outline {
+  border-color: var(--border-subtle);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-xs);
+}
+
+html:not(.ai-sister) .ds-btn--outline:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+html:not(.ai-sister) .ds-btn--primary {
+  background: var(--accent);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-xs);
+}
+
+html:not(.ai-sister) .ds-btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+/* 主按钮禁用态用「明确的未就绪」而不是半透明，避免看起来像渲染坏掉。 */
+html:not(.ai-sister) .ds-btn--primary:disabled {
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  box-shadow: none;
+  opacity: 1;
+}
+
+html:not(.ai-sister) .ds-btn--danger {
+  background: var(--danger-surface);
+  color: var(--danger);
+}
+
+html:not(.ai-sister) .ds-btn--danger:hover:not(:disabled) {
+  border-color: var(--danger);
+}
+
+/* 开关型按钮（aria-pressed / aria-expanded）共用一套选中态。 */
+html:not(.ai-sister) .ds-btn[aria-pressed='true'],
+html:not(.ai-sister) .ds-btn[aria-expanded='true'] {
+  border-color: var(--accent-border);
+  background: var(--accent-surface);
+  color: var(--accent-text);
+}
+
+/* 行内小图标按钮：折叠 / 复制 / 置顶 / 删除。 */
+html:not(.ai-sister) .ds-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+html:not(.ai-sister) .ds-icon-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+html:not(.ai-sister) .ds-icon-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+html:not(.ai-sister) .ds-icon-btn--reveal {
+  opacity: 0;
+}
+
+html:not(.ai-sister) .group:hover .ds-icon-btn--reveal,
+html:not(.ai-sister) .group:focus-within .ds-icon-btn--reveal {
+  opacity: 1;
+}
+
+html:not(.ai-sister) .ds-icon-btn--pinned {
+  color: var(--warning);
+}
+
+html:not(.ai-sister) .ds-icon-btn--danger:hover:not(:disabled) {
+  background: var(--danger-surface);
+  color: var(--danger);
+}
+
+/* ---------- 分段控件：模式切换 / 轮次切换，当前项用「白底 + 轻阴影」抬起来 ---------- */
+html:not(.ai-sister) .ds-segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+html:not(.ai-sister) .ds-segmented__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+html:not(.ai-sister) .ds-segmented__item:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+html:not(.ai-sister) .ds-segmented__item[aria-pressed='true'] {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-xs);
+}
+
+html:not(.ai-sister) .ds-segmented__item:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* ---------- 容器：面板 / 卡片 / 提示块 ---------- */
+html:not(.ai-sister) .ds-panel {
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-xs);
+}
+
+html:not(.ai-sister) .ds-panel--sunken {
+  background: var(--surface-panel);
+  box-shadow: none;
+}
+
+html:not(.ai-sister) .ds-callout {
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-md);
+  background: var(--accent-surface);
+}
+
+html:not(.ai-sister) .ds-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+html:not(.ai-sister) .ds-hint {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+html:not(.ai-sister) .ds-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.0625rem 0.4375rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+html:not(.ai-sister) .ds-chip--accent {
+  background: var(--accent-surface);
+  color: var(--accent-text);
+}
+
+/* 当前模式徽标：右上角第一眼就能确认「我在哪个模式」。 */
+html:not(.ai-sister) .ds-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-pill);
+  background: var(--accent-surface);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+html:not(.ai-sister) .ds-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+html:not(.ai-sister) .ds-status::before {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: currentColor;
+  content: '';
+  opacity: 0.55;
+}
+
+/* ---------- 输入控件 ---------- */
+html:not(.ai-sister) .ds-field {
+  width: 100%;
+  padding: 0.4375rem 0.625rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+html:not(.ai-sister) .ds-field::placeholder {
+  color: var(--text-muted);
+}
+
+html:not(.ai-sister) .ds-field:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+html:not(.ai-sister) .ds-field--sm {
+  padding: 0.3125rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+/* ---------- 左侧会话列表 ---------- */
+html:not(.ai-sister) .ds-sidebar {
+  border-right-color: var(--divider);
+  background: var(--surface-panel);
+}
+
+html:not(.ai-sister) .ds-sidebar__head {
+  border-bottom-color: var(--divider);
+}
+
+html:not(.ai-sister) .ds-brand-btn {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+html:not(.ai-sister) .ds-brand-btn:hover {
+  background: var(--surface-hover);
+}
+
+html:not(.ai-sister) .ds-session {
+  display: block;
+  width: 100%;
+  padding: 0.4375rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+html:not(.ai-sister) .ds-session:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+/* 当前会话：浅色底 + 左侧强调条，不用整圈边框。 */
+html:not(.ai-sister) .ds-session[aria-current='page'] {
+  background: var(--accent-surface);
+  color: var(--text-primary);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+html:not(.ai-sister) .ds-session:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+html:not(.ai-sister) .ds-session__meta {
+  color: var(--text-muted);
+}
+
+html:not(.ai-sister) .ds-empty {
+  color: var(--text-muted);
+}
+
+/* ---------- 中间列：AI 连接区 / 舞台 / 文档 ---------- */
+html:not(.ai-sister) .ds-shelf {
+  border-bottom-color: var(--divider);
+  background: var(--surface-panel);
+}
+
+html:not(.ai-sister) .ds-provider-grid {
+  gap: 0.375rem;
+}
+
+html:not(.ai-sister) .ds-provider {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.4375rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+html:not(.ai-sister) .ds-provider:hover:not(:disabled) {
+  border-color: var(--border-subtle);
+  background: var(--surface-hover);
+}
+
+/* 当前焦点 AI：白底 + 强调描边，和未选中的浅灰底拉开层级。 */
+html:not(.ai-sister) .ds-provider[aria-pressed='true'] {
+  border-color: var(--accent-border);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-xs);
+}
+
+html:not(.ai-sister) .ds-provider:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+html:not(.ai-sister) .ds-stage {
+  border-color: var(--divider);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sm);
+}
+
+html:not(.ai-sister) .ds-stage__head {
+  border-bottom-color: var(--divider);
+  background: var(--surface-panel);
+}
+
+html:not(.ai-sister) .ds-doc {
+  padding: 1.5rem 1.75rem 2rem;
+  background: var(--surface-raised);
+}
+
+html:not(.ai-sister) .ds-doc__body {
+  max-width: 46rem;
+  margin: 0 auto;
+}
+
+/* ---------- 右侧：工具栏 / 轮次 / 发言记录 / 输入区 ---------- */
+html:not(.ai-sister) .ds-toolbar {
+  border-bottom-color: var(--divider);
+}
+
+/* 转录区做成一块「下沉」的浅底容器，里面的发言卡片自然浮起来，不再靠上下边框分割。 */
+html:not(.ai-sister) .ds-transcript {
+  border-width: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  padding: 0.75rem;
+}
+
+html:not(.ai-sister) .ds-entry {
+  padding: 0.75rem 0.875rem;
+  border: 0;
+  border-left: 2px solid var(--provider-accent, var(--divider));
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-xs);
+}
+
+html:not(.ai-sister) .ds-entry__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.375rem;
+}
+
+html:not(.ai-sister) .ds-entry__author {
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* 默认主题没有头像，用厂商主色的小圆点标识「谁说的」。 */
+html:not(.ai-sister) .ds-entry__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--provider-accent, var(--text-muted));
+}
+
+html:not(.ai-sister) .ds-fab {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+html:not(.ai-sister) .ds-fab:hover {
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+  box-shadow: var(--shadow-md);
+}
+
+html:not(.ai-sister) .ds-composer-shell {
+  border-top-width: 0;
+  padding-top: 0.75rem;
+}
+
+/* 输入区是整个产品的主交互入口：卡片化 + 聚焦光环，把视线自然带到「下一步该做什么」。 */
+html:not(.ai-sister) .ds-composer {
+  padding: 0.5rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+html:not(.ai-sister) .ds-composer:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring), var(--shadow-sm);
+}
+
+html:not(.ai-sister) .ds-composer--drop {
+  border-color: #10b981;
+  background: var(--success-surface);
+}
+
+html:not(.ai-sister) .ds-composer__input {
+  min-height: 3rem;
+  max-height: 7.5rem;
+  flex: 1;
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  outline: none;
+  resize: none;
+}
+
+html:not(.ai-sister) .ds-composer__input::placeholder {
+  color: var(--text-muted);
+}
+
+html:not(.ai-sister) .ds-composer__input:disabled {
+  opacity: 0.55;
+}
+
+html:not(.ai-sister) .ds-menu {
+  padding: 0.25rem;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-md);
+}
+
+html:not(.ai-sister) .ds-menu__item {
+  display: block;
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+html:not(.ai-sister) .ds-menu__item:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+html:not(.ai-sister) .ds-menu__item:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+html:not(.ai-sister) .ds-resizer {
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+html:not(.ai-sister) .ds-resizer:hover,
+html:not(.ai-sister) .ds-resizer:focus-visible {
+  background: var(--accent-border);
+}
+
+html:not(.ai-sister) .ds-scroll {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-width: thin;
+}
+
+/* ---------- 文档排版：让中间主文档区像正式结果页，右侧发言像结构化记录 ---------- */
+html:not(.ai-sister) .ds-prose {
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+  line-height: 1.75;
+}
+
+html:not(.ai-sister) .ds-prose--compact {
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+html:not(.ai-sister) .ds-prose > :first-child {
+  margin-top: 0;
+}
+
+html:not(.ai-sister) .ds-prose > :last-child {
+  margin-bottom: 0;
+}
+
+html:not(.ai-sister) .ds-prose h1 {
+  margin: 1.75rem 0 0.75rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+html:not(.ai-sister) .ds-prose h2 {
+  margin: 1.5rem 0 0.625rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--divider);
+  font-size: 1.1875rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+html:not(.ai-sister) .ds-prose h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+html:not(.ai-sister) .ds-prose h4 {
+  margin: 1rem 0 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+html:not(.ai-sister) .ds-prose h5,
+html:not(.ai-sister) .ds-prose h6 {
+  margin: 1rem 0 0.375rem;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+html:not(.ai-sister) .ds-prose p {
+  margin: 0.75rem 0;
+}
+
+html:not(.ai-sister) .ds-prose ul,
+html:not(.ai-sister) .ds-prose ol {
+  margin: 0.75rem 0;
+  padding-left: 1.375rem;
+}
+
+html:not(.ai-sister) .ds-prose li {
+  margin: 0.3125rem 0;
+}
+
+html:not(.ai-sister) .ds-prose li > ul,
+html:not(.ai-sister) .ds-prose li > ol {
+  margin: 0.25rem 0;
+}
+
+/* 结论 / 引用块：浅强调底 + 左侧色条，和正文拉开层级。 */
+html:not(.ai-sister) .ds-prose blockquote {
+  margin: 1rem 0;
+  padding: 0.625rem 0.875rem;
+  border-left: 3px solid var(--accent-border);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--accent-surface);
+  color: var(--text-secondary);
+}
+
+html:not(.ai-sister) .ds-prose blockquote p {
+  margin: 0;
+}
+
+html:not(.ai-sister) .ds-prose hr {
+  margin: 1.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--divider);
+}
+
+html:not(.ai-sister) .ds-prose code {
+  padding: 0.0625rem 0.25rem;
+  border-radius: 4px;
+  background: var(--surface-sunken);
+  font-size: 0.875em;
+}
+
+html:not(.ai-sister) .ds-prose pre {
+  margin: 1rem 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  overflow-x: auto;
+}
+
+html:not(.ai-sister) .ds-prose pre code {
+  padding: 0;
+  background: transparent;
+}
+
+html:not(.ai-sister) .ds-table-wrap {
+  margin: 1rem 0;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  overflow-x: auto;
+}
+
+html:not(.ai-sister) .ds-prose table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+
+html:not(.ai-sister) .ds-prose thead {
+  background: var(--surface-sunken);
+}
+
+html:not(.ai-sister) .ds-prose th {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--divider);
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-align: left;
+}
+
+html:not(.ai-sister) .ds-prose td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--divider);
+  vertical-align: top;
+}
+
+html:not(.ai-sister) .ds-prose tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+html:not(.ai-sister) .ds-prose a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- AI-Sister 主题：同一批类名换用主题自己的变量 ---------- */
+html.ai-sister .ds-btn {
+  color: var(--ai-sister-muted);
+}
+
+html.ai-sister .ds-btn:hover:not(:disabled) {
+  background: rgba(167, 139, 250, 0.14);
+  color: var(--ai-sister-ink);
+}
+
+html.ai-sister .ds-btn--primary {
+  background: var(--ai-sister-violet);
+  color: #0b0718;
+  box-shadow: none;
+}
+
+html.ai-sister .ds-btn--primary:hover:not(:disabled) {
+  background: #c4b5fd;
+}
+
+html.ai-sister .ds-btn--primary:disabled {
+  background: rgba(167, 139, 250, 0.22);
+  color: rgba(248, 247, 255, 0.6);
+}
+
+html.ai-sister .ds-btn--outline {
+  border-color: var(--ai-sister-border);
+  background: rgba(24, 17, 47, 0.78);
+  box-shadow: none;
+}
+
+html.ai-sister .ds-btn--danger {
+  background: rgba(185, 28, 28, 0.28);
+  color: #fecaca;
+}
+
+html.ai-sister .ds-btn[aria-pressed='true'],
+html.ai-sister .ds-btn[aria-expanded='true'] {
+  border-color: rgba(246, 185, 75, 0.62);
+  background: rgba(246, 185, 75, 0.12);
+  color: #ffe1a3;
+}
+
+html.ai-sister .ds-icon-btn {
+  color: var(--ai-sister-muted);
+}
+
+html.ai-sister .ds-icon-btn:hover:not(:disabled) {
+  background: rgba(167, 139, 250, 0.16);
+  color: var(--ai-sister-ink);
+}
+
+html.ai-sister .ds-icon-btn--pinned {
+  color: var(--ai-sister-gold);
+}
+
+html.ai-sister .ds-segmented {
+  background: rgba(17, 13, 36, 0.6);
+}
+
+html.ai-sister .ds-segmented__item {
+  color: var(--ai-sister-muted);
+}
+
+html.ai-sister .ds-segmented__item[aria-pressed='true'] {
+  background: rgba(56, 36, 94, 0.84);
+  color: var(--ai-sister-ink);
+  box-shadow: none;
+}
+
+html.ai-sister .ds-panel {
+  border-color: var(--ai-sister-border);
+  background: var(--ai-sister-panel-soft);
+  box-shadow: none;
+}
+
+html.ai-sister .ds-callout {
+  border-color: var(--ai-sister-border);
+  background: rgba(25, 18, 48, 0.8);
+}
+
+html.ai-sister .ds-field {
+  border-color: var(--ai-sister-border);
+  background: rgba(17, 13, 36, 0.6);
+  color: var(--ai-sister-ink);
+}
+
+html.ai-sister .ds-session {
+  color: var(--ai-sister-muted);
+}
+
+html.ai-sister .ds-session:hover:not(:disabled) {
+  background: rgba(167, 139, 250, 0.12);
+  color: var(--ai-sister-ink);
+}
+
+html.ai-sister .ds-session[aria-current='page'] {
+  background: rgba(246, 185, 75, 0.12);
+  color: var(--ai-sister-ink);
+  box-shadow: inset 2px 0 0 var(--ai-sister-gold);
+}
+
+html.ai-sister .ds-label,
+html.ai-sister .ds-hint,
+html.ai-sister .ds-status,
+html.ai-sister .ds-empty,
+html.ai-sister .ds-session__meta,
+html.ai-sister .ds-entry__author {
+  color: var(--ai-sister-muted);
+}
+
+html.ai-sister .ds-entry__dot {
+  display: none;
+}
+
+html.ai-sister .ds-chip {
+  background: rgba(40, 27, 74, 0.6);
+  color: var(--ai-sister-muted);
+}
+
+html.ai-sister .ds-chip--accent {
+  background: rgba(246, 185, 75, 0.14);
+  color: #ffe1a3;
+}
+
+html.ai-sister .ds-mode-badge {
+  border-color: rgba(246, 185, 75, 0.54);
+  background: rgba(246, 185, 75, 0.1);
+  color: #ffe1a3;
+}
+
+html.ai-sister .ds-composer {
+  border-color: var(--ai-sister-border);
+  background: rgba(17, 13, 36, 0.72);
+  box-shadow: none;
+}
+
+html.ai-sister .ds-composer:focus-within {
+  border-color: rgba(246, 185, 75, 0.62);
+  box-shadow: none;
+}
+
+html.ai-sister .ds-composer__input {
+  color: var(--ai-sister-ink);
+}
+
+html.ai-sister .ds-fab {
+  border-color: var(--ai-sister-border);
+  background: rgba(24, 17, 47, 0.9);
+  color: var(--ai-sister-muted);
+  box-shadow: none;
+}
+
+html.ai-sister .ds-menu {
+  border-color: var(--ai-sister-border);
+  background: rgba(24, 17, 47, 0.96);
+  box-shadow: 0 12px 28px rgba(4, 2, 12, 0.4);
+}
+
+html.ai-sister .ds-menu__item {
+  color: var(--ai-sister-muted);
+}
+
+html.ai-sister .ds-menu__item:hover:not(:disabled) {
+  background: rgba(167, 139, 250, 0.16);
+  color: var(--ai-sister-ink);
+}
+
+html.ai-sister .ds-prose {
+  color: var(--ai-sister-ink);
+}
+
+html.ai-sister .ds-prose h2 {
+  border-bottom-color: var(--ai-sister-border);
+}
+
+html.ai-sister .ds-prose blockquote {
+  border-left-color: rgba(246, 185, 75, 0.6);
+  background: rgba(246, 185, 75, 0.08);
+  color: var(--ai-sister-muted);
+}
+
+html.ai-sister .ds-prose code,
+html.ai-sister .ds-prose pre {
+  border-color: var(--ai-sister-border);
+  background: rgba(17, 13, 36, 0.7);
+}
+
+html.ai-sister .ds-prose thead {
+  background: rgba(40, 27, 74, 0.5);
+}
+
+html.ai-sister .ds-prose th,
+html.ai-sister .ds-prose td {
+  border-bottom-color: var(--ai-sister-border);
+}
+
+html.ai-sister .ds-table-wrap {
+  border-color: var(--ai-sister-border);
+  box-shadow: none;
+}
+
+html.ai-sister .ds-resizer:hover {
+  background: rgba(246, 185, 75, 0.35);
+}
+
+/* ---------- 补充修饰类 ---------- */
+html:not(.ai-sister) .ds-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.625rem;
+  padding: 0 0.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+html:not(.ai-sister) .ds-pill:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-surface);
+  color: var(--accent-text);
+}
+
+html.ai-sister .ds-pill {
+  border-color: var(--ai-sister-border);
+  background: rgba(25, 18, 48, 0.8);
+  color: var(--ai-sister-muted);
+}
+
+html.ai-sister .ds-pill:hover {
+  border-color: rgba(246, 185, 75, 0.62);
+  background: rgba(56, 36, 94, 0.84);
+  color: var(--ai-sister-ink);
+}
+
+html:not(.ai-sister) .ds-btn--start {
+  justify-content: flex-start;
+}
+
+html:not(.ai-sister) .ds-btn--warning {
+  background: var(--warning-surface);
+  color: var(--warning);
+}
+
+html.ai-sister .ds-btn--warning {
+  background: rgba(246, 185, 75, 0.14);
+  color: #ffe1a3;
+}
+
+html:not(.ai-sister) .ds-chip--danger {
+  background: var(--danger-surface);
+  color: var(--danger);
+}
+
+html:not(.ai-sister) .ds-chip--muted {
+  color: var(--text-muted);
+}
+
+html.ai-sister .ds-chip--danger {
+  background: rgba(185, 28, 28, 0.28);
+  color: #fecaca;
+}
+
+/* 复制按钮会切换成「已复制」文字，需要按内容撑开而不是固定方形。 */
+html:not(.ai-sister) .ds-icon-btn--auto {
+  width: auto;
+  padding: 0 0.375rem;
+  font-size: 0.6875rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
