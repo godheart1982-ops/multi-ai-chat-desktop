@@ -151,9 +151,10 @@ describe('N4 preset catalog', () => {
 
     // 侧栏模式改用设计系统的分段控件：样式层把它定义成可换行的 flex 行（不是网格），
     // 所以这里既验证类名，也验证样式层仍然是「一行、自动换行」。
+    // 基础规则不带主题前缀（浅色 / 深色 / AI-Sister 共用盒模型），因此按行首匹配。
     expect(html).toContain('ds-segmented');
     const segmentedRule = readFileSync(new URL('../styles.css', import.meta.url), 'utf8').match(
-      /html:not\(\.ai-sister\) \.ds-segmented \{[^}]*\}/,
+      /\n\.ds-segmented \{[^}]*\}/,
     )?.[0];
     expect(segmentedRule).toBeDefined();
     expect(segmentedRule).toContain('display: flex');

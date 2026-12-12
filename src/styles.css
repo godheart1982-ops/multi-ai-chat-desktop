@@ -198,6 +198,24 @@ html.ai-sister {
   --ai-sister-violet: #a78bfa;
   --ai-sister-gold: #f6b94b;
   --transcript-provider-highlight: var(--ai-sister-gold);
+  /* 设计系统层在 AI-Sister 下的同构变量：默认主题的调色板 token 不会渗进来。 */
+  --ai-sister-surface-app: #070511;
+  --ai-sister-surface-sunken: rgba(8, 6, 18, 0.9);
+  --ai-sister-surface-hover: rgba(167, 139, 250, 0.14);
+  --ai-sister-border-strong: rgba(167, 139, 250, 0.5);
+  --ai-sister-text-on-accent: #0b0718;
+  --ai-sister-accent-hover: #c4b5fd;
+  --ai-sister-accent-surface: rgba(167, 139, 250, 0.14);
+  --ai-sister-accent-text: #a78bfa;
+  --ai-sister-focus-ring: #f6b94b;
+  --ai-sister-ring: rgba(246, 185, 75, 0.28);
+  --ai-sister-scrollbar-thumb: rgba(167, 139, 250, 0.48);
+  --ai-sister-success: #4ade80;
+  --ai-sister-success-surface: rgba(74, 222, 128, 0.14);
+  --ai-sister-warning: #fbbf24;
+  --ai-sister-warning-surface: rgba(251, 191, 36, 0.14);
+  --ai-sister-danger: #fca5a5;
+  --ai-sister-danger-surface: rgba(248, 113, 113, 0.16);
 }
 
 html.ai-sister body {
@@ -579,13 +597,16 @@ html.ai-sister .ai-sister-conversation-workspace button:not(:disabled):hover {
 }
 
 /* ==========================================================================
-   设计系统层（默认浅色 / 深色主题）
+   设计系统层（结构三套主题共用，颜色按主题分流）
    --------------------------------------------------------------------------
    目标：把圆角、间距、边框、阴影与按钮 / 分段控件 / 卡片 / 输入 / 文档排版收敛成一套
    克制、专业的语言——少用硬边框，多用留白、浅底与层级分区，让界面从「开发中后台」
    升级为成熟商业产品。
-   - 全部规则用 html:not(.ai-sister) 限定，默认主题与 AI-Sister 主题互不覆盖；
-     AI-Sister 在本文件末尾用同一批类名 + 自己的变量补齐，不会因为这次改造而失真。
+   - 盒模型与排版属性（display / height / padding / border-radius / width / font-size /
+     cursor 等）写在不带主题前缀的基础规则里，浅色、深色与 AI-Sister 三套主题共用；
+   - 引用调色板 token 的颜色属性仍用 html:not(.ai-sister) 限定，并由同名选择器的
+     html.ai-sister 规则换成 --ai-sister-* 变量补齐——themePalette 测试要求调色板
+     token 不得渗入 AI-Sister，而 AI-Sister 也必须拿到同样的盒模型。
    - 只改外观：data-* / aria-* / 事件 / 结构全部保持原样。
    ========================================================================== */
 
@@ -630,7 +651,7 @@ html.dark {
 }
 
 /* ---------- 按钮：主 / 次 / 幽灵 / 危险，四种层级一眼可分 ---------- */
-html:not(.ai-sister) .ds-btn {
+.ds-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -638,9 +659,7 @@ html:not(.ai-sister) .ds-btn {
   height: 2rem;
   padding: 0 0.75rem;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--text-secondary);
   font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1;
@@ -648,46 +667,72 @@ html:not(.ai-sister) .ds-btn {
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
+html.ai-sister .ds-btn {
+  border-radius: var(--radius-md);
+  color: var(--ai-sister-muted);
+}
+html:not(.ai-sister) .ds-btn {
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+}
 
-html:not(.ai-sister) .ds-btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
+.ds-btn:focus-visible {
   outline-offset: 1px;
 }
 
-html:not(.ai-sister) .ds-btn:disabled {
+html.ai-sister .ds-btn:focus-visible {
+  outline: 2px solid var(--ai-sister-focus-ring);
+}
+
+html:not(.ai-sister) .ds-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+
+.ds-btn:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
 
-html:not(.ai-sister) .ds-btn--sm {
+.ds-btn--sm {
   height: 1.75rem;
   padding: 0 0.5625rem;
   font-size: 0.75rem;
 }
 
-html:not(.ai-sister) .ds-btn--lg {
+.ds-btn--lg {
   height: 2.375rem;
   padding: 0 1rem;
   font-size: 0.875rem;
 }
 
-html:not(.ai-sister) .ds-btn--icon {
+.ds-btn--icon {
   width: 2rem;
   padding: 0;
 }
 
-html:not(.ai-sister) .ds-btn--icon.ds-btn--sm {
+.ds-btn--icon.ds-btn--sm {
   width: 1.75rem;
 }
 
-html:not(.ai-sister) .ds-btn--block {
+.ds-btn--block {
   display: flex;
   width: 100%;
+}
+
+html.ai-sister .ds-btn--ghost:hover:not(:disabled) {
+  background: var(--ai-sister-surface-hover);
+  color: var(--ai-sister-ink);
 }
 
 html:not(.ai-sister) .ds-btn--ghost:hover:not(:disabled) {
   background: var(--surface-hover);
   color: var(--text-primary);
+}
+
+html.ai-sister .ds-btn--outline {
+  border-color: var(--ai-sister-border);
+  background: var(--ai-sister-panel-soft);
+  box-shadow: var(--shadow-xs);
 }
 
 html:not(.ai-sister) .ds-btn--outline {
@@ -696,9 +741,20 @@ html:not(.ai-sister) .ds-btn--outline {
   box-shadow: var(--shadow-xs);
 }
 
+html.ai-sister .ds-btn--outline:hover:not(:disabled) {
+  border-color: var(--ai-sister-border-strong);
+  color: var(--ai-sister-ink);
+}
+
 html:not(.ai-sister) .ds-btn--outline:hover:not(:disabled) {
   border-color: var(--border-strong);
   color: var(--text-primary);
+}
+
+html.ai-sister .ds-btn--primary {
+  background: var(--ai-sister-violet);
+  color: var(--ai-sister-text-on-accent);
+  box-shadow: var(--shadow-xs);
 }
 
 html:not(.ai-sister) .ds-btn--primary {
@@ -707,16 +763,31 @@ html:not(.ai-sister) .ds-btn--primary {
   box-shadow: var(--shadow-xs);
 }
 
+html.ai-sister .ds-btn--primary:hover:not(:disabled) {
+  background: var(--ai-sister-accent-hover);
+}
+
 html:not(.ai-sister) .ds-btn--primary:hover:not(:disabled) {
   background: var(--accent-hover);
 }
 
 /* 主按钮禁用态用「明确的未就绪」而不是半透明，避免看起来像渲染坏掉。 */
+.ds-btn--primary:disabled {
+  box-shadow: none;
+  opacity: 1;
+}
+html.ai-sister .ds-btn--primary:disabled {
+  background: var(--ai-sister-surface-sunken);
+  color: var(--ai-sister-muted);
+}
 html:not(.ai-sister) .ds-btn--primary:disabled {
   background: var(--surface-sunken);
   color: var(--text-muted);
-  box-shadow: none;
-  opacity: 1;
+}
+
+html.ai-sister .ds-btn--danger {
+  background: var(--ai-sister-danger-surface);
+  color: var(--ai-sister-danger);
 }
 
 html:not(.ai-sister) .ds-btn--danger {
@@ -724,11 +795,21 @@ html:not(.ai-sister) .ds-btn--danger {
   color: var(--danger);
 }
 
+html.ai-sister .ds-btn--danger:hover:not(:disabled) {
+  border-color: var(--ai-sister-danger);
+}
+
 html:not(.ai-sister) .ds-btn--danger:hover:not(:disabled) {
   border-color: var(--danger);
 }
 
 /* 开关型按钮（aria-pressed / aria-expanded）共用一套选中态。 */
+html.ai-sister .ds-btn[aria-pressed='true'],
+html.ai-sister .ds-btn[aria-expanded='true'] {
+  border-color: var(--ai-sister-border);
+  background: var(--ai-sister-accent-surface);
+  color: var(--ai-sister-accent-text);
+}
 html:not(.ai-sister) .ds-btn[aria-pressed='true'],
 html:not(.ai-sister) .ds-btn[aria-expanded='true'] {
   border-color: var(--accent-border);
@@ -737,18 +818,29 @@ html:not(.ai-sister) .ds-btn[aria-expanded='true'] {
 }
 
 /* 行内小图标按钮：折叠 / 复制 / 置顶 / 删除。 */
-html:not(.ai-sister) .ds-icon-btn {
+.ds-icon-btn {
   display: inline-grid;
   place-items: center;
   width: 1.5rem;
   height: 1.5rem;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text-muted);
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+html.ai-sister .ds-icon-btn {
+  border-radius: var(--radius-sm);
+  color: var(--ai-sister-muted);
+}
+html:not(.ai-sister) .ds-icon-btn {
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+
+html.ai-sister .ds-icon-btn:hover:not(:disabled) {
+  background: var(--ai-sister-surface-hover);
+  color: var(--ai-sister-ink);
 }
 
 html:not(.ai-sister) .ds-icon-btn:hover:not(:disabled) {
@@ -756,22 +848,31 @@ html:not(.ai-sister) .ds-icon-btn:hover:not(:disabled) {
   color: var(--text-primary);
 }
 
-html:not(.ai-sister) .ds-icon-btn:disabled {
+.ds-icon-btn:disabled {
   cursor: not-allowed;
   opacity: 0.4;
 }
 
-html:not(.ai-sister) .ds-icon-btn--reveal {
+.ds-icon-btn--reveal {
   opacity: 0;
 }
 
-html:not(.ai-sister) .group:hover .ds-icon-btn--reveal,
-html:not(.ai-sister) .group:focus-within .ds-icon-btn--reveal {
+.group:hover .ds-icon-btn--reveal,
+.group:focus-within .ds-icon-btn--reveal {
   opacity: 1;
+}
+
+html.ai-sister .ds-icon-btn--pinned {
+  color: var(--ai-sister-warning);
 }
 
 html:not(.ai-sister) .ds-icon-btn--pinned {
   color: var(--warning);
+}
+
+html.ai-sister .ds-icon-btn--danger:hover:not(:disabled) {
+  background: var(--ai-sister-danger-surface);
+  color: var(--ai-sister-danger);
 }
 
 html:not(.ai-sister) .ds-icon-btn--danger:hover:not(:disabled) {
@@ -780,25 +881,29 @@ html:not(.ai-sister) .ds-icon-btn--danger:hover:not(:disabled) {
 }
 
 /* ---------- 分段控件：模式切换 / 轮次切换，当前项用「白底 + 轻阴影」抬起来 ---------- */
-html:not(.ai-sister) .ds-segmented {
+.ds-segmented {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
   padding: 3px;
+}
+html.ai-sister .ds-segmented {
+  border-radius: var(--radius-md);
+  background: var(--ai-sister-surface-sunken);
+}
+html:not(.ai-sister) .ds-segmented {
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
 }
 
-html:not(.ai-sister) .ds-segmented__item {
+.ds-segmented__item {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
   height: 1.75rem;
   padding: 0 0.625rem;
   border: 0;
-  border-radius: calc(var(--radius-md) - 2px);
   background: transparent;
-  color: var(--text-muted);
   font-size: 0.75rem;
   font-weight: 500;
   white-space: nowrap;
@@ -806,8 +911,28 @@ html:not(.ai-sister) .ds-segmented__item {
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
+html.ai-sister .ds-segmented__item {
+  border-radius: calc(var(--radius-md) - 2px);
+  color: var(--ai-sister-muted);
+}
+
+html:not(.ai-sister) .ds-segmented__item {
+  border-radius: calc(var(--radius-md) - 2px);
+  color: var(--text-muted);
+}
+
+html.ai-sister .ds-segmented__item:hover:not(:disabled) {
+  color: var(--ai-sister-ink);
+}
+
 html:not(.ai-sister) .ds-segmented__item:hover:not(:disabled) {
   color: var(--text-primary);
+}
+
+html.ai-sister .ds-segmented__item[aria-pressed='true'] {
+  background: var(--ai-sister-panel-soft);
+  color: var(--ai-sister-ink);
+  box-shadow: var(--shadow-xs);
 }
 
 html:not(.ai-sister) .ds-segmented__item[aria-pressed='true'] {
@@ -816,12 +941,18 @@ html:not(.ai-sister) .ds-segmented__item[aria-pressed='true'] {
   box-shadow: var(--shadow-xs);
 }
 
-html:not(.ai-sister) .ds-segmented__item:disabled {
+.ds-segmented__item:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
 
 /* ---------- 容器：面板 / 卡片 / 提示块 ---------- */
+html.ai-sister .ds-panel {
+  border: 1px solid var(--ai-sister-border);
+  border-radius: var(--radius-lg);
+  background: var(--ai-sister-panel-soft);
+  box-shadow: var(--shadow-xs);
+}
 html:not(.ai-sister) .ds-panel {
   border: 1px solid var(--divider);
   border-radius: var(--radius-lg);
@@ -829,9 +960,22 @@ html:not(.ai-sister) .ds-panel {
   box-shadow: var(--shadow-xs);
 }
 
+.ds-panel--sunken {
+  box-shadow: none;
+}
+
+html.ai-sister .ds-panel--sunken {
+  background: var(--ai-sister-panel);
+}
+
 html:not(.ai-sister) .ds-panel--sunken {
   background: var(--surface-panel);
-  box-shadow: none;
+}
+
+html.ai-sister .ds-callout {
+  border: 1px solid var(--ai-sister-border);
+  border-radius: var(--radius-md);
+  background: var(--ai-sister-accent-surface);
 }
 
 html:not(.ai-sister) .ds-callout {
@@ -840,31 +984,59 @@ html:not(.ai-sister) .ds-callout {
   background: var(--accent-surface);
 }
 
-html:not(.ai-sister) .ds-label {
+.ds-label {
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+html.ai-sister .ds-label {
+  color: var(--ai-sister-muted);
+}
+
+html:not(.ai-sister) .ds-label {
   color: var(--text-muted);
+}
+
+.ds-hint {
+  font-size: 0.6875rem;
+}
+
+html.ai-sister .ds-hint {
+  color: var(--ai-sister-muted);
 }
 
 html:not(.ai-sister) .ds-hint {
-  font-size: 0.6875rem;
   color: var(--text-muted);
 }
 
-html:not(.ai-sister) .ds-chip {
+.ds-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
   padding: 0.0625rem 0.4375rem;
-  border-radius: var(--radius-pill);
-  background: var(--surface-sunken);
-  color: var(--text-secondary);
   font-size: 0.6875rem;
   font-weight: 500;
   line-height: 1.5;
   white-space: nowrap;
+}
+
+html.ai-sister .ds-chip {
+  border-radius: var(--radius-pill);
+  background: var(--ai-sister-surface-sunken);
+  color: var(--ai-sister-muted);
+}
+
+html:not(.ai-sister) .ds-chip {
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+}
+
+html.ai-sister .ds-chip--accent {
+  background: var(--ai-sister-accent-surface);
+  color: var(--ai-sister-accent-text);
 }
 
 html:not(.ai-sister) .ds-chip--accent {
@@ -873,30 +1045,45 @@ html:not(.ai-sister) .ds-chip--accent {
 }
 
 /* 当前模式徽标：右上角第一眼就能确认「我在哪个模式」。 */
-html:not(.ai-sister) .ds-mode-badge {
+.ds-mode-badge {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
   height: 1.75rem;
   padding: 0 0.625rem;
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-pill);
-  background: var(--accent-surface);
-  color: var(--accent-text);
   font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
 }
+html.ai-sister .ds-mode-badge {
+  border: 1px solid var(--ai-sister-border);
+  border-radius: var(--radius-pill);
+  background: var(--ai-sister-accent-surface);
+  color: var(--ai-sister-accent-text);
+}
+html:not(.ai-sister) .ds-mode-badge {
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-pill);
+  background: var(--accent-surface);
+  color: var(--accent-text);
+}
 
-html:not(.ai-sister) .ds-status {
+.ds-status {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  color: var(--text-muted);
   font-size: 0.75rem;
 }
 
-html:not(.ai-sister) .ds-status::before {
+html.ai-sister .ds-status {
+  color: var(--ai-sister-muted);
+}
+
+html:not(.ai-sister) .ds-status {
+  color: var(--text-muted);
+}
+
+.ds-status::before {
   width: 0.375rem;
   height: 0.375rem;
   border-radius: 9999px;
@@ -906,20 +1093,37 @@ html:not(.ai-sister) .ds-status::before {
 }
 
 /* ---------- 输入控件 ---------- */
-html:not(.ai-sister) .ds-field {
+.ds-field {
   width: 100%;
   padding: 0.4375rem 0.625rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
-  color: var(--text-primary);
   font-size: 0.8125rem;
   outline: none;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
+html.ai-sister .ds-field {
+  border: 1px solid var(--ai-sister-border);
+  border-radius: var(--radius-md);
+  background: var(--ai-sister-panel-soft);
+  color: var(--ai-sister-ink);
+}
+html:not(.ai-sister) .ds-field {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+html.ai-sister .ds-field::placeholder {
+  color: var(--ai-sister-muted);
+}
 
 html:not(.ai-sister) .ds-field::placeholder {
   color: var(--text-muted);
+}
+
+html.ai-sister .ds-field:focus {
+  border-color: var(--ai-sister-violet);
+  box-shadow: 0 0 0 3px var(--ai-sister-ring);
 }
 
 html:not(.ai-sister) .ds-field:focus {
@@ -927,49 +1131,81 @@ html:not(.ai-sister) .ds-field:focus {
   box-shadow: 0 0 0 3px var(--ring);
 }
 
-html:not(.ai-sister) .ds-field--sm {
+.ds-field--sm {
   padding: 0.3125rem 0.5rem;
   font-size: 0.75rem;
 }
 
 /* ---------- 左侧会话列表 ---------- */
+html.ai-sister .ds-sidebar {
+  border-right-color: var(--ai-sister-border);
+  background: var(--ai-sister-panel);
+}
 html:not(.ai-sister) .ds-sidebar {
   border-right-color: var(--divider);
   background: var(--surface-panel);
+}
+
+html.ai-sister .ds-sidebar__head {
+  border-bottom-color: var(--ai-sister-border);
 }
 
 html:not(.ai-sister) .ds-sidebar__head {
   border-bottom-color: var(--divider);
 }
 
-html:not(.ai-sister) .ds-brand-btn {
+.ds-brand-btn {
   display: grid;
   place-items: center;
   width: 2.25rem;
   height: 2.25rem;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-md);
   background: transparent;
   cursor: pointer;
   transition: background-color 140ms ease;
+}
+
+html.ai-sister .ds-brand-btn {
+  border-radius: var(--radius-md);
+}
+
+html:not(.ai-sister) .ds-brand-btn {
+  border-radius: var(--radius-md);
+}
+
+html.ai-sister .ds-brand-btn:hover {
+  background: var(--ai-sister-surface-hover);
 }
 
 html:not(.ai-sister) .ds-brand-btn:hover {
   background: var(--surface-hover);
 }
 
-html:not(.ai-sister) .ds-session {
+.ds-session {
   display: block;
   width: 100%;
   padding: 0.4375rem 0.5rem;
   border: 0;
-  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--text-secondary);
   text-align: left;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+html.ai-sister .ds-session {
+  border-radius: var(--radius-md);
+  color: var(--ai-sister-muted);
+}
+
+html:not(.ai-sister) .ds-session {
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+}
+
+html.ai-sister .ds-session:hover:not(:disabled) {
+  background: var(--ai-sister-surface-hover);
+  color: var(--ai-sister-ink);
 }
 
 html:not(.ai-sister) .ds-session:hover:not(:disabled) {
@@ -978,19 +1214,32 @@ html:not(.ai-sister) .ds-session:hover:not(:disabled) {
 }
 
 /* 当前会话：浅色底 + 左侧强调条，不用整圈边框。 */
+html.ai-sister .ds-session[aria-current='page'] {
+  background: var(--ai-sister-accent-surface);
+  color: var(--ai-sister-ink);
+  box-shadow: inset 2px 0 0 var(--ai-sister-violet);
+}
 html:not(.ai-sister) .ds-session[aria-current='page'] {
   background: var(--accent-surface);
   color: var(--text-primary);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
-html:not(.ai-sister) .ds-session:disabled {
+.ds-session:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
 
+html.ai-sister .ds-session__meta {
+  color: var(--ai-sister-muted);
+}
+
 html:not(.ai-sister) .ds-session__meta {
   color: var(--text-muted);
+}
+
+html.ai-sister .ds-empty {
+  color: var(--ai-sister-muted);
 }
 
 html:not(.ai-sister) .ds-empty {
@@ -998,16 +1247,20 @@ html:not(.ai-sister) .ds-empty {
 }
 
 /* ---------- 中间列：AI 连接区 / 舞台 / 文档 ---------- */
+html.ai-sister .ds-shelf {
+  border-bottom-color: var(--ai-sister-border);
+  background: var(--ai-sister-panel);
+}
 html:not(.ai-sister) .ds-shelf {
   border-bottom-color: var(--divider);
   background: var(--surface-panel);
 }
 
-html:not(.ai-sister) .ds-provider-grid {
+.ds-provider-grid {
   gap: 0.375rem;
 }
 
-html:not(.ai-sister) .ds-provider {
+.ds-provider {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -1015,12 +1268,26 @@ html:not(.ai-sister) .ds-provider {
   height: 100%;
   padding: 0.4375rem 0.5rem;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: var(--surface-sunken);
-  color: var(--text-secondary);
   text-align: left;
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+html.ai-sister .ds-provider {
+  border-radius: var(--radius-md);
+  background: var(--ai-sister-surface-sunken);
+  color: var(--ai-sister-muted);
+}
+
+html:not(.ai-sister) .ds-provider {
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+}
+
+html.ai-sister .ds-provider:hover:not(:disabled) {
+  border-color: var(--ai-sister-border);
+  background: var(--ai-sister-surface-hover);
 }
 
 html:not(.ai-sister) .ds-provider:hover:not(:disabled) {
@@ -1029,6 +1296,12 @@ html:not(.ai-sister) .ds-provider:hover:not(:disabled) {
 }
 
 /* 当前焦点 AI：白底 + 强调描边，和未选中的浅灰底拉开层级。 */
+html.ai-sister .ds-provider[aria-pressed='true'] {
+  border-color: var(--ai-sister-border);
+  background: var(--ai-sister-panel-soft);
+  color: var(--ai-sister-ink);
+  box-shadow: var(--shadow-xs);
+}
 html:not(.ai-sister) .ds-provider[aria-pressed='true'] {
   border-color: var(--accent-border);
   background: var(--surface-raised);
@@ -1036,9 +1309,16 @@ html:not(.ai-sister) .ds-provider[aria-pressed='true'] {
   box-shadow: var(--shadow-xs);
 }
 
-html:not(.ai-sister) .ds-provider:disabled {
+.ds-provider:disabled {
   cursor: wait;
   opacity: 0.7;
+}
+
+html.ai-sister .ds-stage {
+  border-color: var(--ai-sister-border);
+  border-radius: var(--radius-lg);
+  background: var(--ai-sister-panel-soft);
+  box-shadow: var(--shadow-sm);
 }
 
 html:not(.ai-sister) .ds-stage {
@@ -1048,79 +1328,139 @@ html:not(.ai-sister) .ds-stage {
   box-shadow: var(--shadow-sm);
 }
 
+html.ai-sister .ds-stage__head {
+  border-bottom-color: var(--ai-sister-border);
+  background: var(--ai-sister-panel);
+}
+
 html:not(.ai-sister) .ds-stage__head {
   border-bottom-color: var(--divider);
   background: var(--surface-panel);
 }
 
-html:not(.ai-sister) .ds-doc {
+.ds-doc {
   padding: 1.5rem 1.75rem 2rem;
+}
+
+html.ai-sister .ds-doc {
+  background: var(--ai-sister-panel-soft);
+}
+
+html:not(.ai-sister) .ds-doc {
   background: var(--surface-raised);
 }
 
-html:not(.ai-sister) .ds-doc__body {
+.ds-doc__body {
   max-width: 46rem;
   margin: 0 auto;
 }
 
 /* ---------- 右侧：工具栏 / 轮次 / 发言记录 / 输入区 ---------- */
+html.ai-sister .ds-toolbar {
+  border-bottom-color: var(--ai-sister-border);
+}
 html:not(.ai-sister) .ds-toolbar {
   border-bottom-color: var(--divider);
 }
 
 /* 转录区做成一块「下沉」的浅底容器，里面的发言卡片自然浮起来，不再靠上下边框分割。 */
-html:not(.ai-sister) .ds-transcript {
+.ds-transcript {
   border-width: 0;
+  padding: 0.75rem;
+}
+html.ai-sister .ds-transcript {
+  border-radius: var(--radius-lg);
+  background: var(--ai-sister-panel);
+}
+html:not(.ai-sister) .ds-transcript {
   border-radius: var(--radius-lg);
   background: var(--surface-panel);
-  padding: 0.75rem;
+}
+
+.ds-entry {
+  padding: 0.75rem 0.875rem;
+  border: 0;
+}
+
+html.ai-sister .ds-entry {
+  border-left: 2px solid var(--provider-accent, var(--ai-sister-border));
+  border-radius: var(--radius-md);
+  background: var(--ai-sister-panel-soft);
+  box-shadow: var(--shadow-xs);
 }
 
 html:not(.ai-sister) .ds-entry {
-  padding: 0.75rem 0.875rem;
-  border: 0;
   border-left: 2px solid var(--provider-accent, var(--divider));
   border-radius: var(--radius-md);
   background: var(--surface-raised);
   box-shadow: var(--shadow-xs);
 }
 
-html:not(.ai-sister) .ds-entry__head {
+.ds-entry__head {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.375rem;
 }
 
-html:not(.ai-sister) .ds-entry__author {
-  color: var(--text-muted);
+.ds-entry__author {
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
+html.ai-sister .ds-entry__author {
+  color: var(--ai-sister-muted);
+}
+
+html:not(.ai-sister) .ds-entry__author {
+  color: var(--text-muted);
+}
+
 /* 默认主题没有头像，用厂商主色的小圆点标识「谁说的」。 */
-html:not(.ai-sister) .ds-entry__dot {
+.ds-entry__dot {
   width: 0.5rem;
   height: 0.5rem;
   flex: none;
   border-radius: 9999px;
+}
+html.ai-sister .ds-entry__dot {
+  background: var(--provider-accent, var(--ai-sister-muted));
+}
+html:not(.ai-sister) .ds-entry__dot {
   background: var(--provider-accent, var(--text-muted));
 }
 
-html:not(.ai-sister) .ds-fab {
+.ds-fab {
   display: grid;
   place-items: center;
   width: 1.75rem;
   height: 1.75rem;
   padding: 0;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+html.ai-sister .ds-fab {
+  border: 1px solid var(--ai-sister-border);
+  border-radius: var(--radius-md);
+  background: var(--ai-sister-panel-soft);
+  color: var(--ai-sister-muted);
+  box-shadow: var(--shadow-sm);
+}
+
+html:not(.ai-sister) .ds-fab {
   border: 1px solid var(--divider);
   border-radius: var(--radius-md);
   background: var(--surface-raised);
   color: var(--text-muted);
   box-shadow: var(--shadow-sm);
-  cursor: pointer;
-  transition: border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+html.ai-sister .ds-fab:hover {
+  border-color: var(--ai-sister-border);
+  color: var(--ai-sister-accent-text);
+  box-shadow: var(--shadow-md);
 }
 
 html:not(.ai-sister) .ds-fab:hover {
@@ -1129,19 +1469,32 @@ html:not(.ai-sister) .ds-fab:hover {
   box-shadow: var(--shadow-md);
 }
 
-html:not(.ai-sister) .ds-composer-shell {
+.ds-composer-shell {
   border-top-width: 0;
   padding-top: 0.75rem;
 }
 
 /* 输入区是整个产品的主交互入口：卡片化 + 聚焦光环，把视线自然带到「下一步该做什么」。 */
-html:not(.ai-sister) .ds-composer {
+.ds-composer {
   padding: 0.5rem;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+html.ai-sister .ds-composer {
+  border: 1px solid var(--ai-sister-border);
+  border-radius: var(--radius-lg);
+  background: var(--ai-sister-panel-soft);
+  box-shadow: var(--shadow-sm);
+}
+html:not(.ai-sister) .ds-composer {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+html.ai-sister .ds-composer:focus-within {
+  border-color: var(--ai-sister-violet);
+  box-shadow: 0 0 0 3px var(--ai-sister-ring), var(--shadow-sm);
 }
 
 html:not(.ai-sister) .ds-composer:focus-within {
@@ -1149,52 +1502,93 @@ html:not(.ai-sister) .ds-composer:focus-within {
   box-shadow: 0 0 0 3px var(--ring), var(--shadow-sm);
 }
 
-html:not(.ai-sister) .ds-composer--drop {
+.ds-composer--drop {
   border-color: #10b981;
+}
+
+html.ai-sister .ds-composer--drop {
+  background: var(--ai-sister-success-surface);
+}
+
+html:not(.ai-sister) .ds-composer--drop {
   background: var(--success-surface);
 }
 
-html:not(.ai-sister) .ds-composer__input {
+.ds-composer__input {
   min-height: 3rem;
   max-height: 7.5rem;
   flex: 1;
   padding: 0.375rem 0.5rem;
   border: 0;
   background: transparent;
-  color: var(--text-primary);
   font-size: 0.875rem;
   line-height: 1.6;
   outline: none;
   resize: none;
 }
 
+html.ai-sister .ds-composer__input {
+  color: var(--ai-sister-ink);
+}
+
+html:not(.ai-sister) .ds-composer__input {
+  color: var(--text-primary);
+}
+
+html.ai-sister .ds-composer__input::placeholder {
+  color: var(--ai-sister-muted);
+}
+
 html:not(.ai-sister) .ds-composer__input::placeholder {
   color: var(--text-muted);
 }
 
-html:not(.ai-sister) .ds-composer__input:disabled {
+.ds-composer__input:disabled {
   opacity: 0.55;
 }
 
-html:not(.ai-sister) .ds-menu {
+.ds-menu {
   padding: 0.25rem;
+}
+
+html.ai-sister .ds-menu {
+  border: 1px solid var(--ai-sister-border);
+  border-radius: var(--radius-md);
+  background: var(--ai-sister-panel-soft);
+  box-shadow: var(--shadow-md);
+}
+
+html:not(.ai-sister) .ds-menu {
   border: 1px solid var(--divider);
   border-radius: var(--radius-md);
   background: var(--surface-raised);
   box-shadow: var(--shadow-md);
 }
 
-html:not(.ai-sister) .ds-menu__item {
+.ds-menu__item {
   display: block;
   width: 100%;
   padding: 0.375rem 0.5rem;
   border: 0;
-  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text-secondary);
   font-size: 0.75rem;
   text-align: left;
   cursor: pointer;
+}
+
+html.ai-sister .ds-menu__item {
+  border-radius: var(--radius-sm);
+  color: var(--ai-sister-muted);
+}
+
+html:not(.ai-sister) .ds-menu__item {
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+
+html.ai-sister .ds-menu__item:hover:not(:disabled) {
+  background: var(--ai-sister-surface-hover);
+  color: var(--ai-sister-ink);
 }
 
 html:not(.ai-sister) .ds-menu__item:hover:not(:disabled) {
@@ -1202,14 +1596,19 @@ html:not(.ai-sister) .ds-menu__item:hover:not(:disabled) {
   color: var(--text-primary);
 }
 
-html:not(.ai-sister) .ds-menu__item:disabled {
+.ds-menu__item:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
 
-html:not(.ai-sister) .ds-resizer {
+.ds-resizer {
   background: transparent;
   transition: background-color 140ms ease;
+}
+
+html.ai-sister .ds-resizer:hover,
+html.ai-sister .ds-resizer:focus-visible {
+  background: var(--ai-sister-border);
 }
 
 html:not(.ai-sister) .ds-resizer:hover,
@@ -1217,32 +1616,44 @@ html:not(.ai-sister) .ds-resizer:focus-visible {
   background: var(--accent-border);
 }
 
-html:not(.ai-sister) .ds-scroll {
-  scrollbar-color: var(--scrollbar-thumb) transparent;
+.ds-scroll {
   scrollbar-width: thin;
 }
 
+html.ai-sister .ds-scroll {
+  scrollbar-color: var(--ai-sister-scrollbar-thumb) transparent;
+}
+
+html:not(.ai-sister) .ds-scroll {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
 /* ---------- 文档排版：让中间主文档区像正式结果页，右侧发言像结构化记录 ---------- */
-html:not(.ai-sister) .ds-prose {
-  color: var(--text-primary);
+.ds-prose {
   font-size: 0.9375rem;
   line-height: 1.75;
 }
+html.ai-sister .ds-prose {
+  color: var(--ai-sister-ink);
+}
+html:not(.ai-sister) .ds-prose {
+  color: var(--text-primary);
+}
 
-html:not(.ai-sister) .ds-prose--compact {
+.ds-prose--compact {
   font-size: 0.875rem;
   line-height: 1.7;
 }
 
-html:not(.ai-sister) .ds-prose > :first-child {
+.ds-prose > :first-child {
   margin-top: 0;
 }
 
-html:not(.ai-sister) .ds-prose > :last-child {
+.ds-prose > :last-child {
   margin-bottom: 0;
 }
 
-html:not(.ai-sister) .ds-prose h1 {
+.ds-prose h1 {
   margin: 1.75rem 0 0.75rem;
   font-size: 1.5rem;
   font-weight: 700;
@@ -1250,137 +1661,219 @@ html:not(.ai-sister) .ds-prose h1 {
   line-height: 1.35;
 }
 
-html:not(.ai-sister) .ds-prose h2 {
+.ds-prose h2 {
   margin: 1.5rem 0 0.625rem;
   padding-bottom: 0.375rem;
-  border-bottom: 1px solid var(--divider);
   font-size: 1.1875rem;
   font-weight: 650;
   line-height: 1.4;
 }
 
-html:not(.ai-sister) .ds-prose h3 {
+html.ai-sister .ds-prose h2 {
+  border-bottom: 1px solid var(--ai-sister-border);
+}
+
+html:not(.ai-sister) .ds-prose h2 {
+  border-bottom: 1px solid var(--divider);
+}
+
+.ds-prose h3 {
   margin: 1.25rem 0 0.5rem;
   font-size: 1.0625rem;
   font-weight: 600;
   line-height: 1.45;
 }
 
-html:not(.ai-sister) .ds-prose h4 {
+.ds-prose h4 {
   margin: 1rem 0 0.375rem;
   font-size: 0.9375rem;
   font-weight: 600;
 }
 
-html:not(.ai-sister) .ds-prose h5,
-html:not(.ai-sister) .ds-prose h6 {
+.ds-prose h5,
+.ds-prose h6 {
   margin: 1rem 0 0.375rem;
-  color: var(--text-secondary);
   font-size: 0.8125rem;
   font-weight: 600;
 }
 
-html:not(.ai-sister) .ds-prose p {
+html.ai-sister .ds-prose h5,
+html.ai-sister .ds-prose h6 {
+  color: var(--ai-sister-muted);
+}
+
+html:not(.ai-sister) .ds-prose h5,
+html:not(.ai-sister) .ds-prose h6 {
+  color: var(--text-secondary);
+}
+
+.ds-prose p {
   margin: 0.75rem 0;
 }
 
-html:not(.ai-sister) .ds-prose ul,
-html:not(.ai-sister) .ds-prose ol {
+.ds-prose ul,
+.ds-prose ol {
   margin: 0.75rem 0;
   padding-left: 1.375rem;
 }
 
-html:not(.ai-sister) .ds-prose li {
+.ds-prose li {
   margin: 0.3125rem 0;
 }
 
-html:not(.ai-sister) .ds-prose li > ul,
-html:not(.ai-sister) .ds-prose li > ol {
+.ds-prose li > ul,
+.ds-prose li > ol {
   margin: 0.25rem 0;
 }
 
 /* 结论 / 引用块：浅强调底 + 左侧色条，和正文拉开层级。 */
-html:not(.ai-sister) .ds-prose blockquote {
+.ds-prose blockquote {
   margin: 1rem 0;
   padding: 0.625rem 0.875rem;
+}
+html.ai-sister .ds-prose blockquote {
+  border-left: 3px solid var(--ai-sister-border);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--ai-sister-accent-surface);
+  color: var(--ai-sister-muted);
+}
+html:not(.ai-sister) .ds-prose blockquote {
   border-left: 3px solid var(--accent-border);
   border-radius: 0 var(--radius-md) var(--radius-md) 0;
   background: var(--accent-surface);
   color: var(--text-secondary);
 }
 
-html:not(.ai-sister) .ds-prose blockquote p {
+.ds-prose blockquote p {
   margin: 0;
 }
 
-html:not(.ai-sister) .ds-prose hr {
+.ds-prose hr {
   margin: 1.5rem 0;
   border: 0;
+}
+
+html.ai-sister .ds-prose hr {
+  border-top: 1px solid var(--ai-sister-border);
+}
+
+html:not(.ai-sister) .ds-prose hr {
   border-top: 1px solid var(--divider);
 }
 
-html:not(.ai-sister) .ds-prose code {
+.ds-prose code {
   padding: 0.0625rem 0.25rem;
   border-radius: 4px;
-  background: var(--surface-sunken);
   font-size: 0.875em;
 }
 
-html:not(.ai-sister) .ds-prose pre {
+html.ai-sister .ds-prose code {
+  background: var(--ai-sister-surface-sunken);
+}
+
+html:not(.ai-sister) .ds-prose code {
+  background: var(--surface-sunken);
+}
+
+.ds-prose pre {
   margin: 1rem 0;
   padding: 0.875rem 1rem;
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-md);
-  background: var(--surface-sunken);
   overflow-x: auto;
 }
 
-html:not(.ai-sister) .ds-prose pre code {
+html.ai-sister .ds-prose pre {
+  border: 1px solid var(--ai-sister-border);
+  border-radius: var(--radius-md);
+  background: var(--ai-sister-surface-sunken);
+}
+
+html:not(.ai-sister) .ds-prose pre {
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.ds-prose pre code {
   padding: 0;
   background: transparent;
 }
 
-html:not(.ai-sister) .ds-table-wrap {
+.ds-table-wrap {
   margin: 1rem 0;
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-xs);
   overflow-x: auto;
 }
 
-html:not(.ai-sister) .ds-prose table {
+html.ai-sister .ds-table-wrap {
+  border: 1px solid var(--ai-sister-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+}
+
+html:not(.ai-sister) .ds-table-wrap {
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+}
+
+.ds-prose table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.875rem;
 }
 
+html.ai-sister .ds-prose thead {
+  background: var(--ai-sister-surface-sunken);
+}
+
 html:not(.ai-sister) .ds-prose thead {
   background: var(--surface-sunken);
 }
 
-html:not(.ai-sister) .ds-prose th {
+.ds-prose th {
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--divider);
-  color: var(--text-secondary);
   font-weight: 600;
   text-align: left;
 }
 
-html:not(.ai-sister) .ds-prose td {
-  padding: 0.5rem 0.75rem;
+html.ai-sister .ds-prose th {
+  border-bottom: 1px solid var(--ai-sister-border);
+  color: var(--ai-sister-muted);
+}
+
+html:not(.ai-sister) .ds-prose th {
   border-bottom: 1px solid var(--divider);
+  color: var(--text-secondary);
+}
+
+.ds-prose td {
+  padding: 0.5rem 0.75rem;
   vertical-align: top;
 }
 
-html:not(.ai-sister) .ds-prose tbody tr:last-child td {
+html.ai-sister .ds-prose td {
+  border-bottom: 1px solid var(--ai-sister-border);
+}
+
+html:not(.ai-sister) .ds-prose td {
+  border-bottom: 1px solid var(--divider);
+}
+
+.ds-prose tbody tr:last-child td {
   border-bottom: 0;
+}
+
+.ds-prose a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+html.ai-sister .ds-prose a {
+  color: var(--ai-sister-accent-text);
 }
 
 html:not(.ai-sister) .ds-prose a {
   color: var(--accent-text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 /* ---------- AI-Sister 主题：同一批类名换用主题自己的变量 ---------- */
@@ -1590,21 +2083,34 @@ html.ai-sister .ds-resizer:hover {
 }
 
 /* ---------- 补充修饰类 ---------- */
-html:not(.ai-sister) .ds-pill {
+.ds-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
   height: 1.625rem;
   padding: 0 0.625rem;
   border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: var(--surface-sunken);
-  color: var(--text-secondary);
   font-size: 0.6875rem;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+html.ai-sister .ds-pill {
+  border-radius: var(--radius-pill);
+  background: var(--ai-sister-surface-sunken);
+  color: var(--ai-sister-muted);
+}
+html:not(.ai-sister) .ds-pill {
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+}
+
+html.ai-sister .ds-pill:hover {
+  border-color: var(--ai-sister-border);
+  background: var(--ai-sister-accent-surface);
+  color: var(--ai-sister-accent-text);
 }
 
 html:not(.ai-sister) .ds-pill:hover {
@@ -1625,8 +2131,13 @@ html.ai-sister .ds-pill:hover {
   color: var(--ai-sister-ink);
 }
 
-html:not(.ai-sister) .ds-btn--start {
+.ds-btn--start {
   justify-content: flex-start;
+}
+
+html.ai-sister .ds-btn--warning {
+  background: var(--ai-sister-warning-surface);
+  color: var(--ai-sister-warning);
 }
 
 html:not(.ai-sister) .ds-btn--warning {
@@ -1639,9 +2150,18 @@ html.ai-sister .ds-btn--warning {
   color: #ffe1a3;
 }
 
+html.ai-sister .ds-chip--danger {
+  background: var(--ai-sister-danger-surface);
+  color: var(--ai-sister-danger);
+}
+
 html:not(.ai-sister) .ds-chip--danger {
   background: var(--danger-surface);
   color: var(--danger);
+}
+
+html.ai-sister .ds-chip--muted {
+  color: var(--ai-sister-muted);
 }
 
 html:not(.ai-sister) .ds-chip--muted {
@@ -1654,7 +2174,7 @@ html.ai-sister .ds-chip--danger {
 }
 
 /* 复制按钮会切换成「已复制」文字，需要按内容撑开而不是固定方形。 */
-html:not(.ai-sister) .ds-icon-btn--auto {
+.ds-icon-btn--auto {
   width: auto;
   padding: 0 0.375rem;
   font-size: 0.6875rem;
