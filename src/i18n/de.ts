@@ -420,4 +420,6 @@ export const de: Record<I18nKey, string> = {
   'fatal.title': 'In der App ist ein unerwartetes Problem aufgetreten',
   'fatal.description': 'Deine KI-Sitzungen bleiben lokal gespeichert. Lade den Steuerbereich neu, um fortzufahren.',
   'fatal.reload': 'App neu laden',
+  'storage.recovered': 'Die beschädigte Datei {file} konnte nicht gelesen werden. Der Originalinhalt wurde als {backup} gesichert.',
+  'storage.recoveredWithoutBackup': 'Die beschädigte Datei {file} konnte nicht gelesen werden, und es konnte keine Sicherung erstellt werden.',
 };

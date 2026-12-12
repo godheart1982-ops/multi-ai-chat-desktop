@@ -17,6 +17,12 @@ export interface NavBlockedPayload {
   host: string;
 }
 
+/** Emitted once per damaged file that the backend moved aside instead of overwriting. */
+export interface StorageRecoveredPayload {
+  file: string;
+  backup?: string | null;
+}
+
 // CSS px × devicePixelRatio = 實體像素。dpr 已包含 WebView2 頁面縮放
 // （Windows「文字大小」會變成 ZoomFactor），Logical 座標會少乘這個縮放而錯位。
 const toBounds = (rect: DOMRectReadOnly) => {
@@ -126,6 +132,12 @@ export const host = {
   dev: {
     /** Dev-only: forward a line to the Rust stdout so headless harness runs can capture it. */
     log: (message: string): Promise<void> => invoke('dev_log', { message }),
+  },
+  storage: {
+    onRecovered: async (handler: (payload: StorageRecoveredPayload) => void): Promise<() => void> => {
+      const unlisten = await listen<StorageRecoveredPayload>('storage://recovered', (event) => handler(event.payload));
+      return unlisten;
+    },
   },
   settings: {
     get: (): Promise<unknown> => invoke('settings_get'),

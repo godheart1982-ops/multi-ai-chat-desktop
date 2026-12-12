@@ -418,4 +418,6 @@ export const en: Record<I18nKey, string> = {
   'fatal.title': 'The app hit an unexpected problem',
   'fatal.description': 'Your AI sessions are still stored locally. Reload the control panel to continue.',
   'fatal.reload': 'Reload app',
+  'storage.recovered': 'A damaged {file} could not be read. Its original content was kept as {backup}.',
+  'storage.recoveredWithoutBackup': 'A damaged {file} could not be read, and no backup could be created.',
 };

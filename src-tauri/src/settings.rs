@@ -1,11 +1,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_opener::OpenerExt;
 
+const SETTINGS_FILE: &str = "settings.json";
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 static PROVIDER_LIFECYCLE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 const DEFAULT_LANGUAGE: &str = "system";
@@ -37,7 +39,7 @@ pub(crate) fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
         .path()
         .app_data_dir()
         .map_err(|error| error.to_string())?
-        .join("settings.json"))
+        .join(SETTINGS_FILE))
 }
 
 fn portable_marker_exists() -> bool {
@@ -54,6 +56,51 @@ pub fn read_settings(path: &Path) -> Result<Value, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Value::Object(Map::new())),
         Err(error) => Err(error.to_string()),
     }
+}
+
+/// Move an unreadable JSON file aside so a later write can never destroy the only copy of the
+/// user's data. Returns the backup path when the bytes could be preserved.
+pub(crate) fn preserve_corrupt_file(path: &Path) -> Option<PathBuf> {
+    let name = path.file_name()?.to_str()?;
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis())
+        .unwrap_or(0);
+    let backup = path.with_file_name(format!("{name}.corrupt-{stamp}"));
+    if std::fs::rename(path, &backup).is_ok() {
+        return Some(backup);
+    }
+    // A rename can fail while another process still holds the file; a copy still keeps the bytes.
+    std::fs::copy(path, &backup).ok().map(|_| backup)
+}
+
+/// Read settings and, when the file is damaged, move it aside instead of silently discarding it.
+/// The second value is the backup path when a damaged file was preserved.
+pub(crate) fn read_settings_preserving_corrupt(path: &Path) -> (Value, Option<PathBuf>) {
+    match read_settings(path) {
+        Ok(settings) => (settings, None),
+        Err(_) => (
+            Value::Object(Map::new()),
+            preserve_corrupt_file(path),
+        ),
+    }
+}
+
+pub(crate) fn emit_storage_recovered(app: &AppHandle, file: &str, backup: Option<&Path>) {
+    let payload = serde_json::json!({
+        "file": file,
+        "backup": backup.map(|path| path.to_string_lossy().into_owned()),
+    });
+    let _ = app.emit_to("main", "storage://recovered", payload);
+}
+
+/// Read settings for a command that has an `AppHandle`, announcing any preserved damaged file.
+fn read_settings_for_app(app: &AppHandle, path: &Path) -> Value {
+    let (settings, backup) = read_settings_preserving_corrupt(path);
+    if let Some(backup) = backup {
+        emit_storage_recovered(app, SETTINGS_FILE, Some(&backup));
+    }
+    settings
 }
 
 #[cfg(test)]
@@ -225,14 +272,14 @@ pub(crate) fn ensure_provider_active(app: &AppHandle, provider: &str) -> Result<
 pub(crate) fn ensure_provider_active_locked(app: &AppHandle, provider: &str) -> Result<(), String> {
     // A damaged settings file must not brick every provider command. Startup already falls back
     // to the default lineup, so the native guard uses the same safe default lineup.
-    let settings =
-        read_settings(&settings_path(app)?).unwrap_or_else(|_| Value::Object(Map::new()));
+    let settings = read_settings_for_app(app, &settings_path(app)?);
     close_inactive_providers(app, &settings)?;
     ensure_provider_active_value(&settings, provider)
 }
 
+#[cfg(test)]
 fn read_settings_for_provider_guard(path: &Path) -> Value {
-    read_settings(path).unwrap_or_else(|_| Value::Object(Map::new()))
+    read_settings_preserving_corrupt(path).0
 }
 
 fn normalize_presentation_value(value: Option<&Value>, active: &[&str]) -> Value {
@@ -287,7 +334,7 @@ fn write_atomic_before_replace(
         std::process::id(),
         seq
     ));
-    if let Err(error) = std::fs::write(&tmp_path, bytes) {
+    if let Err(error) = write_and_sync(&tmp_path, bytes) {
         let _ = std::fs::remove_file(&tmp_path);
         return Err(error.to_string());
     }
@@ -300,6 +347,16 @@ fn write_atomic_before_replace(
         return Err(error);
     }
     Ok(())
+}
+
+/// Write the temp file and flush it to disk before the rename, so a power loss cannot leave an
+/// empty file behind the atomic replace.
+fn write_and_sync(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+
+    let mut file = std::fs::File::create(path)?;
+    file.write_all(bytes)?;
+    file.sync_all()
 }
 
 #[cfg(windows)]
@@ -339,7 +396,7 @@ fn replace_file(tmp_path: &Path, path: &Path) -> Result<(), String> {
 pub async fn settings_get(app: AppHandle) -> Result<serde_json::Value, String> {
     let _lifecycle_guard = lock_provider_lifecycle()?;
     let path = settings_path(&app)?;
-    let mut settings = normalize_settings_value(read_settings_for_provider_guard(&path));
+    let mut settings = normalize_settings_value(read_settings_for_app(&app, &path));
     close_inactive_providers(&app, &settings)?;
     if let Value::Object(map) = &mut settings {
         map.insert(
@@ -354,7 +411,7 @@ pub async fn settings_get(app: AppHandle) -> Result<serde_json::Value, String> {
 pub async fn settings_set(app: AppHandle, settings: serde_json::Value) -> Result<(), String> {
     let _lifecycle_guard = lock_provider_lifecycle()?;
     let path = settings_path(&app)?;
-    let previous = read_settings(&path).unwrap_or_else(|_| Value::Object(Map::new()));
+    let previous = read_settings_for_app(&app, &path);
     let settings = normalize_settings_value(settings);
     let bytes = serialized_settings(&settings)?;
     // Prepare and validate the complete write before closing disabled providers. The final atomic
@@ -374,7 +431,7 @@ pub async fn settings_set(app: AppHandle, settings: serde_json::Value) -> Result
 }
 
 pub(crate) fn adapter_base_url(app: &AppHandle) -> Result<Option<String>, String> {
-    let settings = read_settings(&settings_path(app)?)?;
+    let settings = read_settings_for_app(app, &settings_path(app)?);
     Ok(settings
         .get("adapterBaseUrl")
         .and_then(|value| value.as_str())
@@ -434,8 +491,8 @@ pub async fn open_external_url(
 mod tests {
     use super::{
         active_providers_for_settings, ensure_provider_active_value, normalize_settings_value,
-        read_settings, read_settings_for_provider_guard, write_atomic_before_replace,
-        write_settings,
+        read_settings, read_settings_for_provider_guard, read_settings_preserving_corrupt,
+        write_atomic_before_replace, write_settings,
     };
     use serde_json::json;
     use std::path::PathBuf;
@@ -497,6 +554,45 @@ mod tests {
             assert!(ensure_provider_active_value(&settings, provider).is_ok());
         }
         assert!(ensure_provider_active_value(&settings, "meta").is_err());
+
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn damaged_settings_are_moved_aside_instead_of_being_overwritten() {
+        let path = unique_path("corrupt-preserved");
+        std::fs::write(&path, b"{not-json").expect("write malformed settings");
+
+        let (settings, backup) = read_settings_preserving_corrupt(&path);
+
+        assert_eq!(settings, json!({}));
+        let backup = backup.expect("damaged file must be preserved");
+        assert!(!path.exists(), "damaged file must leave the live path");
+        assert_eq!(
+            std::fs::read(&backup).expect("read preserved backup"),
+            b"{not-json".to_vec()
+        );
+
+        // A later write must not be able to touch the preserved bytes.
+        write_settings(&path, &json!({ "value": 1 })).expect("write recovered settings");
+        assert_eq!(
+            std::fs::read(&backup).expect("read preserved backup again"),
+            b"{not-json".to_vec()
+        );
+
+        let _ = std::fs::remove_file(backup);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn intact_settings_are_not_preserved_as_a_backup() {
+        let path = unique_path("intact-no-backup");
+        write_settings(&path, &json!({ "value": 1 })).expect("seed settings");
+
+        let (settings, backup) = read_settings_preserving_corrupt(&path);
+
+        assert_eq!(settings, json!({ "value": 1 }));
+        assert!(backup.is_none());
 
         let _ = std::fs::remove_file(path);
     }

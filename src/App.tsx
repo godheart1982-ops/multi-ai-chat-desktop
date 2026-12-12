@@ -8,7 +8,7 @@ import { isRenderableResponseMessage } from './bridge/render';
 import { publishBridgeMessage } from './bridge/bus';
 import { EchoPanel } from './dev/EchoPanel';
 import { getRuntimeAppVersion } from './appVersion';
-import { host } from './host';
+import { host, type StorageRecoveredPayload } from './host';
 import { useI18n } from './i18n/context';
 import { MODE_NAME_KEYS } from './i18n/modes';
 import type { Locale } from './i18n/resolve';
@@ -33,8 +33,10 @@ import { AiSisterAvatar, AiSisterEnsembleCard } from './ui/AiSisterTheme';
 import { ConversationSidebar } from './ui/ConversationSidebar';
 import {
   beginNewConversationSession,
+  clearConversationSessions,
   createConversationSession,
   loadConversationSessions,
+  mergeConversationSessions,
   normalizeConversationSessions,
   removeConversationSession,
   renameConversationSession,
@@ -201,6 +203,10 @@ function drainConversationSaveQueue(): void {
   const serialized = JSON.stringify(batch);
   void Promise.resolve()
     .then(() => host.conversations.save(serialized))
+    .then(() => {
+      // The durable copy is safe again, so the fallback must not be replayed on the next start.
+      clearConversationSessions();
+    })
     .catch(() => {
       const result = saveConversationSessionsWithQuotaRecovery(batch);
       if (!result.saved) {
@@ -371,6 +377,7 @@ export default function App() {
   const [reportPreview, setReportPreview] = useState<{ provider: AIProvider; digest: ReportDigest; body: string } | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
   const [adapterNotice, setAdapterNotice] = useState<AdapterNotice | null>(null);
+  const [storageRecoveryNotice, setStorageRecoveryNotice] = useState<StorageRecoveredPayload | undefined>();
   const [sharing, setSharing] = useState(false);
   const [appSettings, setAppSettings] = useState<AppSettings>(() => defaultSettings());
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -553,6 +560,12 @@ export default function App() {
   }, [sessionSidebarWidth]);
 
   const activeSessionHasUserInteractionRef = useRef(false);
+  const initialMessagesRef = useRef(messages);
+  // Nothing may be written to disk until the durable copy has been read, otherwise the mount-time
+  // autosave would overwrite history with the localStorage seed.
+  const [conversationLoadReady, setConversationLoadReady] = useState(false);
+  // Recovery notices are emitted while a load runs, so the loads wait for the listener to exist.
+  const storageRecoveryReadyRef = useRef<Promise<unknown>>(Promise.resolve());
   const lastSyncedBoundsRef = useRef<Partial<Record<AIProvider, string>>>({});
   const pendingChunkUpdatesRef = useRef<
     Map<
@@ -584,43 +597,95 @@ export default function App() {
 
   useEffect(() => {
     let disposed = false;
-    void Promise.resolve()
+    let unlisten: (() => void) | undefined;
+    storageRecoveryReadyRef.current = host.storage
+      .onRecovered((payload) => {
+        if (disposed) return;
+        setStorageRecoveryNotice(payload);
+        recordEventLog({
+          kind: 'workflow-error',
+          summary: `Recovered a damaged ${payload.file}`,
+          detail: { file: payload.file, backup: payload.backup ?? null },
+        });
+      })
+      .then((fn) => {
+        if (disposed) {
+          fn();
+          return;
+        }
+        unlisten = fn;
+      })
+      .catch(() => {
+        // Recovery notices are diagnostic-only and must not interrupt startup.
+      });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    const markReady = () => {
+      setConversationLoadReady(true);
+    };
+    const adopt = (next: ConversationSession[]) => {
+      const active = next[0];
+      setSessions(next);
+      setActiveSessionId(active.id);
+      setMessages(bubblesFromSession(active));
+      setMode(active.mode);
+      setPresetId(active.presetId ?? active.mode);
+    };
+    void storageRecoveryReadyRef.current
       .then(() => host.conversations.load())
       .then((raw) => {
         if (disposed) return;
+        const fallback = loadConversationSessions();
         if (raw === null) {
           // One-time seamless migration from legacy localStorage to AppData conversations.json.
-          const legacy = loadConversationSessions();
-          if (legacy.length > 0) {
-            void host.conversations.save(JSON.stringify(legacy)).catch(() => undefined);
+          if (fallback.length > 0) {
+            void host.conversations
+              .save(JSON.stringify(fallback))
+              .then(() => clearConversationSessions())
+              .catch(() => undefined);
           }
+          markReady();
           return;
         }
         let parsed: unknown;
         try {
           parsed = JSON.parse(raw);
         } catch {
+          markReady();
           return;
         }
-        const diskSessions = normalizeConversationSessions(parsed);
-        if (diskSessions.length === 0) return;
-        if (activeSessionHasUserInteractionRef.current) return;
-        const active = diskSessions[0];
-        setSessions(diskSessions);
-        setActiveSessionId(active.id);
-        setMessages(bubblesFromSession(active));
-        setMode(active.mode);
-        setPresetId(active.presetId ?? active.mode);
+        // A save that failed earlier left a fallback behind; keep whichever revision is newer.
+        const merged = mergeConversationSessions(normalizeConversationSessions(parsed), fallback);
+        if (merged.length === 0 || activeSessionHasUserInteractionRef.current) {
+          markReady();
+          return;
+        }
+        adopt(merged);
+        markReady();
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (disposed) return;
+        // The disk copy is unreadable; the backend moved it aside and announced it.
+        const fallback = loadConversationSessions();
+        if (fallback.length > 0 && !activeSessionHasUserInteractionRef.current) adopt(fallback);
+        markReady();
+      });
     return () => {
       disposed = true;
     };
   }, []);
 
   useEffect(() => {
+    // Only a post-mount change counts as interaction; a localStorage seed is not the user typing.
+    if (messages !== initialMessagesRef.current) activeSessionHasUserInteractionRef.current = true;
+    if (!conversationLoadReady) return;
     const isStreaming = messages.some((message) => message.role === 'ai' && !message.final);
-    if (messages.length > 0) activeSessionHasUserInteractionRef.current = true;
     const delayMs = isStreaming ? 4000 : 600;
     const timer = window.setTimeout(() => {
       setSessions((current) => {
@@ -641,7 +706,7 @@ export default function App() {
       });
     }, delayMs);
     return () => window.clearTimeout(timer);
-  }, [activeSessionId, messages, mode, presetId]);
+  }, [activeSessionId, conversationLoadReady, messages, mode, presetId]);
 
   const setManualFocusLock = useCallback((lock: ManualFocusLock | undefined) => {
     manualFocusLockRef.current = lock;
@@ -738,6 +803,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!storageRecoveryNotice) return;
+    const t = window.setTimeout(() => setStorageRecoveryNotice(undefined), 12000);
+    return () => window.clearTimeout(t);
+  }, [storageRecoveryNotice]);
+
+  useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void host.onNavBlocked((payload) => {
@@ -781,8 +852,8 @@ export default function App() {
 
   useEffect(() => {
     let disposed = false;
-    void host.settings
-      .get()
+    void storageRecoveryReadyRef.current
+      .then(() => host.settings.get())
       .then((value) => {
         if (disposed) return;
         const loaded = normalizeSettings(value);
@@ -2530,6 +2601,18 @@ export default function App() {
           {adapterNotice ? (
             <div role={adapterNotice.kind.endsWith('failed') ? 'alert' : 'status'} className={`mt-3 border px-3 py-2 text-xs ${adapterNoticeClass(adapterNotice.kind)}`}>
               {adapterNoticeText(adapterNotice)}
+            </div>
+          ) : null}
+          {storageRecoveryNotice ? (
+            <div role="alert" className="mt-3 border border-amber-300 dark:border-amber-900 bg-amber-50 dark:bg-amber-950 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+              {storageRecoveryNotice.backup
+                ? formatI18n(translate('storage.recovered'), {
+                    file: storageRecoveryNotice.file,
+                    backup: storageRecoveryNotice.backup,
+                  })
+                : formatI18n(translate('storage.recoveredWithoutBackup'), {
+                    file: storageRecoveryNotice.file,
+                  })}
             </div>
           ) : null}
           <div className="relative mt-3 flex min-h-0 flex-1 flex-col">

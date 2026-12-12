@@ -420,4 +420,6 @@ export const ja: Record<I18nKey, string> = {
   'fatal.title': '予期しない問題が発生しました',
   'fatal.description': 'AIセッションは引き続きローカルに保存されています。コントロールパネルを再読み込みして続行してください。',
   'fatal.reload': 'アプリを再読み込み',
+  'storage.recovered': '破損した {file} を読み込めませんでした。元の内容は {backup} として保存されています。',
+  'storage.recoveredWithoutBackup': '破損した {file} を読み込めず、バックアップも作成できませんでした。',
 };

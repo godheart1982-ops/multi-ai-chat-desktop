@@ -165,3 +165,26 @@ describe('host snapshot bindings', () => {
     expect(handler).toHaveBeenCalledWith({ provider: 'chatgpt', host: 'auth.openai.com' });
   });
 });
+
+describe('host storage recovery bindings', () => {
+  beforeEach(() => {
+    invokeMock.mockReset();
+    listenMock.mockReset();
+  });
+
+  it('subscribes to storage recovery notices and forwards the preserved backup', async () => {
+    const unlisten = vi.fn();
+    const handler = vi.fn();
+    listenMock.mockResolvedValueOnce(unlisten);
+
+    await expect(host.storage.onRecovered(handler)).resolves.toBe(unlisten);
+
+    expect(listenMock).toHaveBeenCalledWith('storage://recovered', expect.any(Function));
+    const listener = listenMock.mock.calls[0][1] as (event: {
+      payload: { file: string; backup?: string | null };
+    }) => void;
+    listener({ payload: { file: 'conversations.json', backup: 'conversations.json.corrupt-1' } });
+
+    expect(handler).toHaveBeenCalledWith({ file: 'conversations.json', backup: 'conversations.json.corrupt-1' });
+  });
+});

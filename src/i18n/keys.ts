@@ -398,6 +398,8 @@ export const I18N_KEYS = [
   'fatal.title',
   'fatal.description',
   'fatal.reload',
+  'storage.recovered',
+  'storage.recoveredWithoutBackup',
 ] as const;
 
 export type I18nKey = (typeof I18N_KEYS)[number];

@@ -5,8 +5,10 @@ import {
   MAX_CONVERSATION_SESSIONS,
   MAX_CONVERSATION_SESSION_TITLE_LENGTH,
   beginNewConversationSession,
+  clearConversationSessions,
   createConversationSession,
   loadConversationSessions,
+  mergeConversationSessions,
   normalizeConversationSession,
   normalizeConversationSessions,
   removeConversationSession,
@@ -372,5 +374,54 @@ describe('conversation session rename and pin', () => {
   it('only restores a real boolean pin flag from saved data', () => {
     expect(normalizeConversationSession({ ...session('p', 100), pinned: true })?.pinned).toBe(true);
     expect(normalizeConversationSession({ ...session('q', 100), pinned: 'yes' })?.pinned).toBeUndefined();
+  });
+});
+
+describe('conversation session fallback recovery', () => {
+  it('merges the fallback by id and keeps the newer revision', () => {
+    const disk = [session('a', 200, { title: 'Disk a' }), session('b', 100)];
+    const fallback = [session('a', 300, { title: 'Fallback a' }), session('c', 50)];
+
+    const merged = mergeConversationSessions(disk, fallback);
+
+    expect(merged.map((item) => item.id)).toEqual(['a', 'b', 'c']);
+    expect(merged[0].title).toBe('Fallback a');
+  });
+
+  it('keeps the durable revision when the fallback is older', () => {
+    const merged = mergeConversationSessions(
+      [session('a', 300, { title: 'Disk a' })],
+      [session('a', 100, { title: 'Fallback a' })],
+    );
+
+    expect(merged).toHaveLength(1);
+    expect(merged[0].title).toBe('Disk a');
+  });
+
+  it('clears the fallback once the durable copy is safe', () => {
+    const removed: string[] = [];
+    const storage: ConversationSessionStorage = {
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: (key) => {
+        removed.push(key);
+      },
+    };
+
+    expect(clearConversationSessions(storage)).toBe(true);
+    expect(removed).toEqual([CONVERSATION_SESSIONS_STORAGE_KEY]);
+  });
+
+  it('reports failure when the storage cannot drop the fallback', () => {
+    expect(clearConversationSessions({ getItem: () => null, setItem: () => undefined })).toBe(false);
+    expect(
+      clearConversationSessions({
+        getItem: () => null,
+        setItem: () => undefined,
+        removeItem: () => {
+          throw new Error('storage denied');
+        },
+      }),
+    ).toBe(false);
   });
 });

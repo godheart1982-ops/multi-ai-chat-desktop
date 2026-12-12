@@ -36,6 +36,7 @@ export interface ConversationSession {
 export interface ConversationSessionStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 export interface ConversationSessionSaveResult {
@@ -302,6 +303,30 @@ export function loadConversationSessions(storage?: ConversationSessionStorage): 
     return stored === null ? [] : normalizeConversationSessions(JSON.parse(stored) as unknown);
   } catch {
     return [];
+  }
+}
+
+/**
+ * Combine the durable copy with the localStorage fallback written when a save failed. Sessions are
+ * keyed by id and the more recent revision wins, so a fallback can never resurrect stale history.
+ */
+export function mergeConversationSessions(
+  primary: readonly ConversationSession[],
+  fallback: readonly ConversationSession[],
+): ConversationSession[] {
+  return normalizeConversationSessions([...primary, ...fallback]);
+}
+
+/** Drop the fallback once the durable copy is safely on disk, so it cannot be replayed later. */
+export function clearConversationSessions(storage?: ConversationSessionStorage): boolean {
+  const target = storage ?? defaultStorage();
+  if (!target?.removeItem) return false;
+
+  try {
+    target.removeItem(CONVERSATION_SESSIONS_STORAGE_KEY);
+    return true;
+  } catch {
+    return false;
   }
 }
 

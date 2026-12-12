@@ -34,9 +34,19 @@ pub async fn conversations_load(
 ) -> Result<Option<String>, String> {
     crate::webviews::ensure_control_webview(&webview)?;
     let path = conversations_path(&app)?;
-    tauri::async_runtime::spawn_blocking(move || load_conversations_from_path(&path))
+    let outcome = tauri::async_runtime::spawn_blocking(move || load_conversations_from_path(&path))
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())??;
+    match outcome {
+        ConversationsLoad::Missing => Ok(None),
+        ConversationsLoad::Loaded(text) => Ok(Some(text)),
+        ConversationsLoad::Corrupt { backup } => {
+            crate::settings::emit_storage_recovered(&app, CONVERSATIONS_FILE, backup.as_deref());
+            Err(format!(
+                "{CONVERSATIONS_FILE} is unreadable and was moved aside"
+            ))
+        }
+    }
 }
 
 fn conversations_path_in_dir(app_data_dir: &Path) -> PathBuf {
@@ -51,12 +61,34 @@ fn save_conversations_to_path(path: &Path, json: &str) -> Result<(), String> {
     crate::settings::write_atomic(path, json.as_bytes())
 }
 
-fn load_conversations_from_path(path: &Path) -> Result<Option<String>, String> {
-    match std::fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.to_string()),
+#[derive(Debug)]
+enum ConversationsLoad {
+    Missing,
+    Loaded(String),
+    Corrupt { backup: Option<PathBuf> },
+}
+
+/// Load the stored history. A file that is not valid UTF-8 JSON is moved aside rather than handed
+/// to the frontend, which would drop it on the next save.
+fn load_conversations_from_path(path: &Path) -> Result<ConversationsLoad, String> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(ConversationsLoad::Missing)
+        }
+        Err(error) => return Err(error.to_string()),
+    };
+
+    let corrupt = || ConversationsLoad::Corrupt {
+        backup: crate::settings::preserve_corrupt_file(path),
+    };
+    let Ok(text) = String::from_utf8(bytes) else {
+        return Ok(corrupt());
+    };
+    if serde_json::from_str::<serde_json::Value>(&text).is_err() {
+        return Ok(corrupt());
     }
+    Ok(ConversationsLoad::Loaded(text))
 }
 
 #[cfg(test)]
@@ -82,10 +114,10 @@ mod tests {
         let body = r#"[{"id":"session-1","title":"Test","messages":[]}]"#;
 
         save_conversations_to_path(&path, body).expect("save conversations");
-        assert_eq!(
-            load_conversations_from_path(&path).expect("load conversations"),
-            Some(body.to_string())
-        );
+        match load_conversations_from_path(&path).expect("load conversations") {
+            ConversationsLoad::Loaded(text) => assert_eq!(text, body),
+            other => panic!("unexpected load outcome: {other:?}"),
+        }
 
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -95,9 +127,53 @@ mod tests {
         let dir = unique_dir("missing");
         let path = conversations_path_in_dir(&dir);
 
-        assert_eq!(
+        assert!(matches!(
             load_conversations_from_path(&path).expect("load missing conversations"),
-            None
+            ConversationsLoad::Missing
+        ));
+    }
+
+    #[test]
+    fn damaged_history_is_moved_aside_and_reported() {
+        let dir = unique_dir("corrupt");
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let path = conversations_path_in_dir(&dir);
+        std::fs::write(&path, b"[{\"id\":").expect("write damaged conversations");
+
+        let backup = match load_conversations_from_path(&path).expect("load damaged conversations") {
+            ConversationsLoad::Corrupt { backup } => backup.expect("damaged file must be preserved"),
+            other => panic!("unexpected load outcome: {other:?}"),
+        };
+
+        assert!(!path.exists(), "damaged file must leave the live path");
+        assert_eq!(
+            std::fs::read(&backup).expect("read preserved backup"),
+            b"[{\"id\":".to_vec()
         );
+
+        // A later save starts from a clean file and never touches the preserved bytes.
+        save_conversations_to_path(&path, "[]").expect("save recovered conversations");
+        assert_eq!(
+            std::fs::read(&backup).expect("read preserved backup again"),
+            b"[{\"id\":".to_vec()
+        );
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn non_utf8_history_is_moved_aside_and_reported() {
+        let dir = unique_dir("non-utf8");
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let path = conversations_path_in_dir(&dir);
+        std::fs::write(&path, [0xff, 0xfe, 0x00]).expect("write damaged conversations");
+
+        assert!(matches!(
+            load_conversations_from_path(&path).expect("load damaged conversations"),
+            ConversationsLoad::Corrupt { backup: Some(_) }
+        ));
+        assert!(!path.exists(), "damaged file must leave the live path");
+
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

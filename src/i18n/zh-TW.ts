@@ -407,4 +407,6 @@ export const zhTW: Record<I18nKey, string> = {
   'fatal.title': '應用程式發生未預期的問題',
   'fatal.description': '你的 AI 工作階段仍保存在本機；重新載入控制台即可繼續。',
   'fatal.reload': '重新載入',
+  'storage.recovered': '損壞的 {file} 無法讀取，原始內容已另存為 {backup}。',
+  'storage.recoveredWithoutBackup': '損壞的 {file} 無法讀取，且未能建立備份。',
 };

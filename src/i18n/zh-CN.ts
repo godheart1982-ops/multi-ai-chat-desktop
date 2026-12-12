@@ -407,4 +407,6 @@ export const zhCN: Record<I18nKey, string> = {
   'fatal.title': '应用出现异常',
   'fatal.description': '你的 AI 会话仍保存在本机；重新加载控制台即可继续。',
   'fatal.reload': '重新加载',
+  'storage.recovered': '损坏的 {file} 无法读取，原始内容已另存为 {backup}。',
+  'storage.recoveredWithoutBackup': '损坏的 {file} 无法读取，且未能创建备份。',
 };
